@@ -6,6 +6,9 @@ class Settings(BaseSettings):
     # Secrets from .env
     DATABASE_URL: str
     GOOGLE_API_KEY: str
+    MURF_API_KEY: str = ""
+    MURF_VOICE_ID: str = "Natalie"
+    MURF_LOCALE: str = "en-US"
     SERPAPI_KEY: str = ""
     
     # Email Config
