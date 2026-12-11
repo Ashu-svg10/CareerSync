@@ -83,7 +83,7 @@ const Footer = () => (
                 letterSpacing: '2px',
                 textTransform: 'uppercase'
             }}>
-                Created by : Rajib Kumar Maharana
+                Created by : Rajib Kumar Maharana & TEAM
             </p>
 
             <div style={{ display: 'flex', justifyContent: 'center', gap: '20px', marginBottom: '10px' }}>

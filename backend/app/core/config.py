@@ -22,6 +22,11 @@ class Settings(BaseSettings):
     EMAILJS_TEMPLATE_ID: str = ""
     EMAILJS_PUBLIC_KEY: str = ""
     EMAILJS_PRIVATE_KEY: str = ""
+    
+    # Murf Config
+    MURF_API_KEY: str = ""
+    MURF_VOICE_ID: str = "Natalie"
+    MURF_LOCALE: str = "en-US"
 
     class Config:
         env_file = ".env"

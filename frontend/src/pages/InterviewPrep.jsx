@@ -35,6 +35,19 @@ const InterviewPrep = () => {
     const [input, setInput] = useState("");
     const [showEndModal, setShowEndModal] = useState(false);
 
+    // Interview Mode
+    const [interviewMode, setInterviewMode] = useState("text");
+
+    // Voice Interview State
+    const [isListening, setIsListening] = useState(false);
+    const [voiceSupported, setVoiceSupported] = useState(false);
+    const [voiceTranscript, setVoiceTranscript] = useState("");
+    const [voiceLoading, setVoiceLoading] = useState(false);
+
+    const websocketRef = useRef(null);
+    const recognitionRef = useRef(null);
+    const audioRef = useRef(null);
+
     // Auto-scroll to bottom
     const chatEndRef = useRef(null);
     useEffect(() => {
@@ -48,7 +61,156 @@ const InterviewPrep = () => {
     }, []);
 
     // --- HANDLERS ---
+    const connectVoiceWebSocket = (id) => {
+    const WS_URL = `ws://${window.location.hostname}:8000/api/v1`;
 
+    const ws = new WebSocket(
+        `${WS_URL}/interview/voice/${id}`
+    );
+
+        websocketRef.current = ws;
+
+        ws.onopen = () => {
+            console.log("Voice interview connected.");
+        };
+
+        ws.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            if (data.type === "initial_audio") {
+                if (data.audio_url) {
+                    const audio = new Audio(data.audio_url);
+                    audioRef.current = audio;
+
+                    audio.play().catch(error => {
+                        console.error("Initial audio playback failed:", error);
+                    });
+                }
+            }
+            if (data.type === "interviewer_response") {
+                setMessages(prev => [
+                    ...prev,
+                    { sender: "ai", text: data.content }
+                ]);
+
+                if (data.audio_url) {
+                    if (audioRef.current) {
+                        audioRef.current.pause();
+                    }
+
+                    const audio = new Audio(data.audio_url);
+                    audioRef.current = audio;
+
+                    audio.play().catch(error => {
+                        console.error("Audio playback failed:", error);
+                    });
+                }
+
+                setVoiceLoading(false);
+            }
+
+            if (data.type === "error") {
+                console.error("Voice interview error:", data.message);
+                setVoiceLoading(false);
+            }
+
+            if (data.type === "session_ended") {
+                console.log("Voice interview ended.");
+            }
+        };
+
+        ws.onerror = (error) => {
+            console.error("WebSocket error:", error);
+            setVoiceLoading(false);
+        };
+
+        ws.onclose = () => {
+            console.log("Voice interview disconnected.");
+        };
+    };
+    const initializeSpeechRecognition = () => {
+        const SpeechRecognition =
+            window.SpeechRecognition ||
+            window.webkitSpeechRecognition;
+
+        if (!SpeechRecognition) {
+            setVoiceSupported(false);
+            alert("Speech recognition is not supported. Please use Chrome or Edge.");
+            return;
+        }
+
+        const recognition = new SpeechRecognition();
+
+        recognition.lang = "en-US";
+        recognition.continuous = false;
+        recognition.interimResults = true;
+
+        recognition.onstart = () => {
+            setIsListening(true);
+            setVoiceTranscript("");
+        };
+
+        recognition.onresult = (event) => {
+            let transcript = "";
+
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+                transcript += event.results[i][0].transcript;
+            }
+
+            setVoiceTranscript(transcript);
+        };
+
+        recognition.onerror = (event) => {
+            console.error("Speech recognition error:", event.error);
+            setIsListening(false);
+        };
+
+        recognition.onend = () => {
+            setIsListening(false);
+        };
+
+        recognitionRef.current = recognition;
+        setVoiceSupported(true);
+    };
+    const handleVoiceSubmit = () => {
+        const answer = voiceTranscript.trim();
+
+        if (!answer || !websocketRef.current || websocketRef.current.readyState !== WebSocket.OPEN) {
+            alert("Please provide an answer and ensure the voice connection is active.");
+            return;
+        }
+
+        setMessages(prev => [
+            ...prev,
+            { sender: "user", text: answer }
+        ]);
+
+        setVoiceTranscript("");
+        setVoiceLoading(true);
+
+        websocketRef.current.send(JSON.stringify({
+            type: "answer",
+            content: answer
+        }));
+    };
+    const startListening = () => {
+        if (!recognitionRef.current) {
+            initializeSpeechRecognition();
+        }
+
+        if (recognitionRef.current && !isListening) {
+            try {
+                recognitionRef.current.start();
+            } catch (error) {
+                console.error("Could not start microphone:", error);
+            }
+        }
+    };
+
+    const stopListening = () => {
+        if (recognitionRef.current && isListening) {
+            recognitionRef.current.stop();
+        }
+    };
     const handleStart = async (e) => {
         e.preventDefault();
         setLoading(true);
@@ -58,7 +220,19 @@ const InterviewPrep = () => {
             const data = await startInterview(email, finalJobRole, difficulty);
             setSessionId(data.session_id);
             setMessages([{ sender: 'ai', text: data.message }]);
-            setStep(2); // Move to Chat Screen
+            setStep(2);
+            if (interviewMode === "voice") {
+                const audio = new Audio();
+
+                // We'll add the initial audio URL in the next backend update.
+                audioRef.current = audio;
+            }
+
+            // Connect voice services only when Voice Interview is selected
+            if (interviewMode === "voice") {
+                connectVoiceWebSocket(data.session_id);
+                initializeSpeechRecognition();
+            } // Move to Chat Screen
         } catch (error) {
             console.error(error);
             alert("Failed to start interview. Please check your backend connection.");
@@ -173,6 +347,52 @@ const InterviewPrep = () => {
                         <div className="step-card">
                             <span className="step-number">STEP 02. TARGETING</span>
                             <h2 className="step-title serif-title">Set Your Role & Difficulty</h2>
+                            <div style={{ marginBottom: '20px' }}>
+                                <label style={{
+                                    display: 'block',
+                                    marginBottom: '12px',
+                                    color: 'var(--text-muted)',
+                                    fontWeight: '600'
+                                }}>
+                                    INTERVIEW MODE
+                                </label>
+
+                                <div style={{
+                                    display: 'flex',
+                                    gap: '12px',
+                                    flexWrap: 'wrap'
+                                }}>
+                                    <button
+                                        type="button"
+                                        className="pill-button"
+                                        onClick={() => setInterviewMode("text")}
+                                        style={{
+                                            background: interviewMode === "text"
+                                                ? 'var(--primary-gradient)' : 'transparent',
+                                            color: interviewMode === "text"
+                                                ? '#0c111d' : 'var(--text-main)',
+                                            border: '1px solid var(--border)'
+                                        }}
+                                    >
+                                        TEXT INTERVIEW
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        className="pill-button"
+                                        onClick={() => setInterviewMode("voice")}
+                                        style={{
+                                            background: interviewMode === "voice"
+                                                ? 'var(--primary-gradient)' : 'transparent',
+                                            color: interviewMode === "voice"
+                                                ? '#0c111d' : 'var(--text-main)',
+                                            border: '1px solid var(--border)'
+                                        }}
+                                    >
+                                        VOICE INTERVIEW
+                                    </button>
+                                </div>
+                            </div>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                                 <select
                                     className="input-field"
@@ -307,7 +527,82 @@ const InterviewPrep = () => {
                             )}
                             <div ref={chatEndRef} />
                         </div>
+                        {interviewMode === "voice" && (
+                            <div style={{
+                                marginBottom: '20px',
+                                padding: '20px',
+                                border: '1px solid var(--border)',
+                                borderRadius: '12px',
+                                textAlign: 'center'
+                            }}>
+                                <h3 style={{ marginBottom: '15px' }}>
+                                    🎙️ Voice Response
+                                </h3>
 
+                                <p style={{
+                                    color: 'var(--text-muted)',
+                                    marginBottom: '15px'
+                                }}>
+                                    Speak your answer after starting the microphone.
+                                </p>
+
+                                <div style={{
+                                    display: 'flex',
+                                    justifyContent: 'center',
+                                    gap: '12px',
+                                    flexWrap: 'wrap'
+                                }}>
+                                    {!isListening ? (
+                                        <button
+                                            type="button"
+                                            className="pill-button"
+                                            onClick={startListening}
+                                            disabled={!voiceSupported || voiceLoading}
+                                        >
+                                            🎙️ START RECORDING
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            className="pill-button"
+                                            onClick={stopListening}
+                                            style={{ background: '#e74c3c', color: 'white' }}
+                                        >
+                                            ⏹ STOP RECORDING
+                                        </button>
+                                    )}
+                                </div>
+
+                                {isListening && (
+                                    <p style={{ color: '#e74c3c', marginTop: '15px' }}>
+                                        Listening... Speak now.
+                                    </p>
+                                )}
+
+                                <textarea
+                                    className="input-field"
+                                    value={voiceTranscript}
+                                    onChange={e => setVoiceTranscript(e.target.value)}
+                                    placeholder="Your recognized speech will appear here..."
+                                    rows={4}
+                                    style={{
+                                        width: '100%',
+                                        marginTop: '20px',
+                                        resize: 'vertical'
+                                    }}
+                                />
+
+                                <button
+                                    type="button"
+                                    className="pill-button"
+                                    onClick={handleVoiceSubmit}
+                                    disabled={!voiceTranscript.trim() || voiceLoading || isListening}
+                                    style={{ marginTop: '15px' }}
+                                >
+                                    {voiceLoading ? "PROCESSING..." : "SUBMIT ANSWER"}
+                                </button>
+                            </div>
+                        )}
                         <form onSubmit={handleSend} style={{ display: 'flex', gap: '15px' }}>
                             <input
                                 type="text"

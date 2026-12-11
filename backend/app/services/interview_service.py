@@ -4,9 +4,11 @@ from app.core.config import settings
 
 # Initialize Gemini
 llm = ChatGoogleGenerativeAI(
-    model="gemini-2.5-flash",
+    model="gemini-3.5-flash-lite",
     google_api_key=settings.GOOGLE_API_KEY,
-    temperature=0.3 # Slightly creative but focused
+    temperature=0.3, # Slightly creative but focused
+    timeout=15, # 15 seconds timeout for Gemini responses
+    max_retries=0
 )
 
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
@@ -66,7 +68,16 @@ async def generate_interview_response(history: list, job_role: str, difficulty: 
     
     try:
         response = await chain.ainvoke({"history": formatted_history})
-        ai_content = response.content.strip()
+        content = response.content
+
+        if isinstance(content, list):
+            ai_content = "".join(
+                block.get("text", "")
+                for block in content
+                if isinstance(block, dict)
+            ).strip()
+        else:
+            ai_content = str(content).strip()
         
         if not ai_content:
             return "**Feedback:** N/A\n**Next Question:** Let's get back to the interview. Could you tell me more about your technical experience with " + job_role + "?"

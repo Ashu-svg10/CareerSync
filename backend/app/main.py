@@ -1,10 +1,9 @@
 from fastapi import FastAPI
 from app.core.config import settings
 from app.core.database import engine, Base
-from app.api.v1.endpoints import resume, jobs, interview
+from app.api.v1.endpoints import resume, jobs, interview, voice_interview
 from app.models.job import SavedJob  # Ensure model is registered before create_all
 from app.models.interview import InterviewSession  # Ensure interview model is registered
-
 from fastapi.middleware.cors import CORSMiddleware
 
 # Create Tables with Error Handling
@@ -35,6 +34,7 @@ app.add_middleware(
 app.include_router(resume.router, prefix="/api/v1/resume", tags=["Resume"])
 app.include_router(jobs.router, prefix="/api/v1/jobs", tags=["Jobs"])
 app.include_router(interview.router, prefix="/api/v1/interview", tags=["Interview"])
+app.include_router(voice_interview.router, prefix="/api/v1/interview", tags=["Voice Interview"])
 
 @app.get("/")
 def root():

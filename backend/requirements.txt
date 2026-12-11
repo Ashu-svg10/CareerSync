@@ -15,3 +15,4 @@ jinja2
 google-search-results
 resend
 sib-api-v3-sdk
+murf
