@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { analyzeResume, sendResultsEmail } from '../services/api';
+import { analyzeResume } from '../services/api';
 
 const POPULAR_ROLES = [
     "Software Engineer",
@@ -18,41 +18,28 @@ const POPULAR_ROLES = [
 
 const ResumeAnalyzer = () => {
     const [file, setFile] = useState(null);
-    const [email, setEmail] = useState("");
     const [selectedRole, setSelectedRole] = useState("");
     const [customRole, setCustomRole] = useState("");
     const [loading, setLoading] = useState(false);
     const [result, setResult] = useState(null);
-    const [emailStatus, setEmailStatus] = useState("");
-
     const handleAnalyze = async (e) => {
         e.preventDefault();
         const finalJobRole = selectedRole === "Other" ? customRole : selectedRole;
 
-        if (!file || !email || !finalJobRole) {
+        if (!file || !finalJobRole) {
             alert("Please fill in all fields");
             return;
         }
 
         setLoading(true);
         try {
-            const data = await analyzeResume(file, email, finalJobRole);
+            const data = await analyzeResume(file, finalJobRole);
             setResult(data);
         } catch (error) {
             console.error(error);
             alert("Analysis failed. Please check your API quota or backend connectivity.");
         } finally {
             setLoading(false);
-        }
-    };
-
-    const handleSendEmail = async () => {
-        if (!result?.id) return;
-        try {
-            await sendResultsEmail(result.id);
-            setEmailStatus("Report successfully delivered to your inbox.");
-        } catch (error) {
-            setEmailStatus("Failed to send email. Please try again.");
         }
     };
 
@@ -139,19 +126,8 @@ const ResumeAnalyzer = () => {
                     {/* Step 02: Details */}
                     <div className="step-card">
                         <span className="step-number">STEP 02. TARGETING</span>
-                        <h2 className="step-title serif-title">Target Role & Distribution</h2>
+                        <h2 className="step-title serif-title">Target Role</h2>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                            <div className="secure-input-wrapper">
-                                <input
-                                    type="email"
-                                    className="input-field"
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    placeholder="Enter your professional email"
-                                    required
-                                />
-                            </div>
-
                             <select
                                 className="input-field"
                                 value={selectedRole}
@@ -232,20 +208,6 @@ const ResumeAnalyzer = () => {
                         <div style={{ marginTop: '40px', fontStyle: 'italic', color: 'var(--primary)', fontSize: '1rem', maxWidth: '450px', margin: '40px auto', opacity: 0.9 }}>
                             "{result.analysis_json?.motivational_quote || "Your potential is limitless."}"
                         </div>
-
-                        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '30px' }}>
-                            <button onClick={handleSendEmail} className="pill-button">
-                                RE-SEND DETAILED REPORT
-                            </button>
-                        </div>
-
-                        {emailStatus && (
-                            <div style={{ marginTop: '15px', textAlign: 'center' }}>
-                                <p style={{ color: 'var(--primary)', fontWeight: '600', fontSize: '0.8rem', letterSpacing: '1px' }}>
-                                    {emailStatus.toUpperCase()}
-                                </p>
-                            </div>
-                        )}
 
                         <div style={{ textAlign: 'center' }}>
                             <button onClick={() => setResult(null)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', marginTop: '20px', cursor: 'pointer', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '2px', fontWeight: '700' }}>

@@ -1,10 +1,10 @@
-# CareerSync: AI-Powered Career Assistant
+# CareerSync (CareerView): AI-Powered Career Assistant
 
-> **Optimize your resume, discover relevant job opportunities, and prepare for interviews with AI-powered assistance.**
+> **Optimize your resume and prepare for interviews with AI-powered assistance.**
 
-CareerSync is a full-stack AI-powered career assistant designed to simplify the job search and interview preparation process. It combines Google's **Gemini LLM**, intelligent resume analysis, real-time job discovery, and an interactive AI mock interviewer with both text and voice-based communication.
+CareerSync, presented in the app as **CareerView**, is a full-stack AI-powered career assistant designed to simplify resume analysis and interview preparation. It combines Google's **Gemini LLM** with an interactive AI mock interviewer supporting both text and voice communication.
 
-The platform helps candidates improve their resumes, explore relevant opportunities, and practice technical interviews in a realistic environment.
+The platform helps candidates improve their resumes and practice technical interviews in a realistic environment.
 
 ---
 
@@ -14,23 +14,17 @@ The platform helps candidates improve their resumes, explore relevant opportunit
 - **ATS Scoring:** Upload a PDF resume and evaluate its compatibility with a target job role or job description.
 - **Detailed Feedback:** Receive AI-generated suggestions about missing keywords, formatting issues, and areas for improvement.
 - **Resume Insights:** Identify strengths and weaknesses to improve your chances of passing applicant tracking systems.
-- **Email Reports:** Send resume analysis results directly to your email.
 
-### 2. Smart Job Search
-- **Manual Job Search:** Search for job opportunities based on role, location, and experience.
-- **Advanced Time Filters:** Filter opportunities by posting date, including the past 24 hours, week, and month.
-- **Google Jobs Integration:** Uses SerpAPI to retrieve real-time job listings.
-- **Rich Job Details:** Explore available job information, including salaries, job types, and direct application links.
-
-### 3. AI Mock Interviewer
+### 2. AI Mock Interviewer
 - **AI-Powered Interviewer:** Interact with an AI interviewer named Aria, powered by Google's Gemini LLM.
-- **Context-Aware Questions:** Interview questions and responses are generated according to the selected job role and difficulty level.
+- **Resume-Informed Questions:** Upload a PDF resume so questions can cover its skills, tools, projects, and experience alongside your selected role and difficulty.
 - **Text Interview Mode:** Practice interviews through a conversational text-based interface.
 - **Voice Interview Mode:** Communicate with the AI interviewer using your microphone.
-- **Speech Recognition:** Converts spoken answers into text using the browser's Web Speech API.
+- **Speech Recognition:** Transcribes recorded answers with Murf Finch-Indic.
 - **AI Voice Responses:** Uses Murf AI Text-to-Speech to generate spoken responses from the interviewer.
 - **Real-Time Communication:** Uses FastAPI WebSockets to exchange interview messages.
-- **Session History:** Stores interview conversations in PostgreSQL so candidates can review previous sessions.
+- **Session History:** Stores interview conversations and extracted resume text in PostgreSQL for session context.
+- **Final Interview Report:** On ending an interview, sends the saved transcript to Gemini in a separate call and displays a comprehensive assessment.
 
 ---
 
@@ -42,7 +36,7 @@ The platform helps candidates improve their resumes, explore relevant opportunit
 - **React Router:** Navigation between application modules.
 - **Axios:** HTTP communication with backend APIs.
 - **WebSocket API:** Real-time communication for voice interviews.
-- **Web Speech API:** Browser-based speech recognition.
+- **Microphone recording:** Captures WAV audio in the browser for backend transcription.
 - **HTML, CSS, JavaScript:** Responsive user interface and application logic.
 
 ### Backend
@@ -55,28 +49,24 @@ The platform helps candidates improve their resumes, explore relevant opportunit
 - **FastAPI WebSockets:** Enables real-time voice interview communication.
 - **PostgreSQL:** Stores interview sessions, conversation history, and application data.
 - **PyMuPDF:** Extracts text from uploaded PDF resumes.
-- **FastAPI-Mail:** Handles automated email notifications.
-- **SerpAPI:** Retrieves job listings through Google Jobs integration.
 
 ---
 
 ## Getting Started
 
-Follow these instructions to run CareerSync locally.
+Follow these instructions to run CareerView locally.
 
 ### Prerequisites
 - Python 3.10+ (use a Python version compatible with the installed dependencies).
 - Node.js and npm.
 - Access to a PostgreSQL database.
 - Google Gemini API key.
-- SerpAPI key.
 - Murf API key for voice interview functionality.
-- Email account with an application password for email functionality.
 
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/Ashu-svg10/CareerSync.git
+git clone https://github.com/adityaprasadsahu-aps/CareerSync.git
 cd CareerSync
 ```
 
@@ -116,26 +106,27 @@ Add the following configuration, replacing the placeholders with your own creden
 
 ```env
 # Database
-DATABASE_URL=postgresql://user:password@localhost/dbname
+DATABASE_URL=postgresql://user:password@localhost:5432/dbname
 
-# AI & Search
+# AI
 GOOGLE_API_KEY=your_google_api_key
-SERPAPI_KEY=your_serpapi_key
 
-# Murf AI Voice
+# Murf AI voice
 MURF_API_KEY=your_murf_api_key
-MURF_VOICE_ID=en-US-natalie
+MURF_VOICE_ID=Natalie
 MURF_LOCALE=en-US
 
-# Email Service
-MAIL_USERNAME=your_email
-MAIL_PASSWORD=your_app_password
-MAIL_FROM=your_email
-MAIL_PORT=587
-MAIL_SERVER=smtp.gmail.com
+# Email delivery (disabled by default)
+EMAIL_ENABLED=false
+EMAILJS_SERVICE_ID=
+EMAILJS_TEMPLATE_ID=
+EMAILJS_PUBLIC_KEY=
+EMAILJS_PRIVATE_KEY=
 ```
 
 **Important:** Never commit your `.env` file or expose your API keys publicly.
+
+The backend requires `DATABASE_URL` and `GOOGLE_API_KEY`. Murf credentials are required for voice transcription and speech generation. EmailJS credentials are only needed when `EMAIL_ENABLED=true`.
 
 ### 4. Run the Backend
 
@@ -177,6 +168,15 @@ The frontend will be available at:
 
 `http://localhost:5173`
 
+To use a backend URL other than the automatic `http://<host>:8000/api/v1` fallback, create `frontend/.env.local`:
+
+```env
+VITE_API_URL=http://localhost:8000/api/v1
+VITE_EMAILJS_SERVICE_ID=your_emailjs_service_id
+VITE_EMAILJS_TEMPLATE_ID=your_emailjs_template_id
+VITE_EMAILJS_PUBLIC_KEY=your_emailjs_public_key
+```
+
 ---
 
 ## Voice Interview Architecture
@@ -184,13 +184,15 @@ The frontend will be available at:
 The voice interview feature combines speech recognition, real-time communication, AI response generation, and speech synthesis.
 
 1. The candidate speaks through their microphone.
-2. The browser's Web Speech API converts the speech into text.
-3. The frontend sends the recognized answer through a WebSocket connection.
-4. FastAPI receives the answer and passes the conversation history to Gemini through LangChain.
-5. Gemini generates the interviewer's next response.
-6. The conversation is saved in PostgreSQL.
-7. Murf AI converts the generated response into speech.
-8. The frontend receives the response and audio URL and plays the interviewer's voice.
+2. The browser captures the microphone input as WAV audio.
+3. The backend transcribes the recording with Murf Finch-Indic and returns the transcript for review.
+4. The frontend sends the candidate's confirmed answer through a WebSocket connection.
+5. FastAPI receives the answer and passes the conversation history to Gemini through LangChain.
+6. Gemini generates the interviewer's next response.
+7. The conversation is saved in PostgreSQL.
+8. Murf AI converts the generated response into speech.
+9. The frontend receives the response and audio URL and plays the interviewer's voice.
+10. When the candidate ends the interview, the backend sends the complete saved transcript to Gemini in a separate call and returns a final feedback report.
 
 This architecture allows candidates to interact with the AI interviewer through both text and voice.
 
@@ -207,7 +209,6 @@ CareerSync/
 │   │   │   └── v1/
 │   │   │       └── endpoints/
 │   │   │           ├── resume.py
-│   │   │           ├── jobs.py
 │   │   │           ├── interview.py
 │   │   │           └── voice_interview.py
 │   │   ├── core/
@@ -222,7 +223,8 @@ CareerSync/
 ├── frontend/
 │   ├── src/
 │   │   ├── pages/
-│   │   │   └── InterviewPrep.jsx
+│   │   │   ├── InterviewPrep.jsx
+│   │   │   └── ResumeAnalyzer.jsx
 │   │   ├── services/
 │   │   │   └── api.js
 │   │   └── App.jsx
@@ -237,7 +239,6 @@ CareerSync/
 
 - Advanced interview performance analytics.
 - Personalized interview feedback and improvement recommendations.
-- Resume-to-job matching improvements.
 - More natural voice interactions and expanded browser compatibility.
 - Deployment with secure HTTPS and WebSocket support.
 

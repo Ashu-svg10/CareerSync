@@ -1,17 +1,17 @@
 from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
-    PROJECT_NAME: str = "CareerSync"
+    PROJECT_NAME: str = "CareerView"
     
     # Secrets from .env
     DATABASE_URL: str
     GOOGLE_API_KEY: str
-    SERPAPI_KEY: str = ""
     
     # Email Config
-    MAIL_USERNAME: str
-    MAIL_PASSWORD: str
-    MAIL_FROM: str
+    EMAIL_ENABLED: bool = False
+    MAIL_USERNAME: str = ""
+    MAIL_PASSWORD: str = ""
+    MAIL_FROM: str = ""
     MAIL_PORT: int = 587
     MAIL_SERVER: str = "smtp.gmail.com"
     RESEND_API_KEY: str = ""

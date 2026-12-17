@@ -1,4 +1,5 @@
 from app.emailjs import emailjs
+from app.core.config import settings
 from typing import Dict
 from fastapi.concurrency import run_in_threadpool
 import datetime
@@ -8,6 +9,8 @@ async def send_resume_feedback_email(to_email: str, analysis: Dict, job_role: st
     Sends the resume feedback report using the OFFICIAL EmailJS REST API.
     Prepares data for the Premium HTML Template.
     """
+    if not settings.EMAIL_ENABLED:
+        raise RuntimeError("Email delivery is disabled.")
     
     # Extract and format list items as HTML fragments for the premium template
     strengths_html = "".join(f"<li style='margin-bottom: 10px; padding-left: 15px; border-left: 2px solid #c5a059;'>{item}</li>" for item in analysis.get("detailed_strengths", []))
@@ -34,6 +37,9 @@ async def send_resume_feedback_email(to_email: str, analysis: Dict, job_role: st
     return result
 
 async def test_resend_connection():
+    if not settings.EMAIL_ENABLED:
+        raise RuntimeError("Email delivery is disabled.")
+
     try:
         test_params = {
             "to_email": "test@example.com",

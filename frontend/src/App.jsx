@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Link, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import ResumeAnalyzer from './pages/ResumeAnalyzer';
-import JobSearch from './pages/JobSearch';
 import InterviewPrep from './pages/InterviewPrep';
 
 // Helper component to add 'active' styling to nav links
@@ -101,7 +100,7 @@ const Footer = () => (
 
             <div className="section-divider" style={{ opacity: 0.2, margin: '10px 0' }}></div>
             <p style={{ fontSize: '0.65rem', color: 'var(--text-muted)', letterSpacing: '1.5px', opacity: 0.8 }}>
-                &copy; CAREERSYNC. ALL RIGHTS RESERVED.
+                &copy; CAREERVIEW. ALL RIGHTS RESERVED.
             </p>
         </div>
     </footer>
@@ -126,7 +125,7 @@ function App() {
             <div style={{ fontFamily: "'Inter', sans-serif", minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
                 <ThemeToggle theme={theme} toggleTheme={toggleTheme} rotation={rotation} />
 
-                {/* Header with CareerSync Branding */}
+                {/* Header with CareerView Branding */}
                 <header className="app-header" style={{
                     background: 'var(--glass-bg)',
                     borderBottom: '1px solid var(--glass-border)',
@@ -135,7 +134,7 @@ function App() {
                     top: 0,
                     zIndex: 100
                 }}>
-                    {/* CareerSync Title */}
+                    {/* CareerView Title */}
                     <div className="brand-container" style={{
                         textAlign: 'center',
                         padding: '30px 20px 20px',
@@ -151,7 +150,7 @@ function App() {
                             letterSpacing: '4px',
                             fontWeight: '900'
                         }}>
-                            CareerSync
+                            CareerView
                         </h1>
                         <p style={{
                             color: 'var(--text-muted)',
@@ -173,7 +172,6 @@ function App() {
                         justifyContent: 'center'
                     }}>
                         <NavLink to="/">Resume Analyzer</NavLink>
-                        <NavLink to="/jobs">Job Search</NavLink>
                         <NavLink to="/interview">Interview Prep</NavLink>
                     </nav>
                 </header>
@@ -182,8 +180,8 @@ function App() {
                 <div style={{ flex: 1 }}>
                     <Routes>
                         <Route path="/" element={<ResumeAnalyzer />} />
-                        <Route path="/jobs" element={<JobSearch />} />
                         <Route path="/interview" element={<InterviewPrep />} />
+                        <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>
                 </div>
 

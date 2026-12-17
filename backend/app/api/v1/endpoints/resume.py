@@ -1,5 +1,6 @@
 from fastapi import APIRouter, UploadFile, File, Form, Depends, BackgroundTasks, HTTPException
 from sqlalchemy.orm import Session
+from app.core.config import settings
 from app.core.database import get_db
 from app.models.resume import ResumeAnalysis
 from app.services.resume_service import extract_text_from_pdf, analyze_resume_with_llm
@@ -11,7 +12,7 @@ router = APIRouter()
 async def analyze_resume(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
-    email: str = Form(...),
+    email: str = Form(""),
     job_role: str = Form(...),
     db: Session = Depends(get_db)
 ):
@@ -59,14 +60,13 @@ async def analyze_resume(
         db.refresh(db_resume)
         print(f"DEBUG: Saved to DB with ID: {db_resume.id}")
         
-        # AUTOMATIC EMAIL TRIGGER
-        print(f"DEBUG: Adding background task to send email to {email}")
-        background_tasks.add_task(
-            send_resume_feedback_email,
-            to_email=email,
-            analysis=analysis,
-            job_role=job_role
-        )
+        if settings.EMAIL_ENABLED and email:
+            background_tasks.add_task(
+                send_resume_feedback_email,
+                to_email=email,
+                analysis=analysis,
+                job_role=job_role
+            )
         
     except Exception as e:
         print(f"DEBUG: Error saving to DB: {str(e)}")
@@ -86,6 +86,12 @@ async def trigger_email(
     background_tasks: BackgroundTasks, 
     db: Session = Depends(get_db)
 ):
+    if not settings.EMAIL_ENABLED:
+        raise HTTPException(
+            status_code=503,
+            detail="Email delivery is disabled."
+        )
+
     # Fetch from DB
     resume = db.query(ResumeAnalysis).filter(ResumeAnalysis.id == resume_id).first()
     if not resume:

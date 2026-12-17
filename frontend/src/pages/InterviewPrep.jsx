@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { startInterview, sendChatMessage } from '../services/api';
+import { startInterview, sendChatMessage, endInterview, transcribeVoiceAnswer } from '../services/api';
 
 const POPULAR_ROLES = [
     "Software Engineer",
@@ -18,6 +18,47 @@ const POPULAR_ROLES = [
 
 const DIFFICULTIES = ["Easy", "Medium", "Hard"];
 
+const createWavBlob = (chunks, sampleRate) => {
+    const sampleCount = chunks.reduce((total, chunk) => total + chunk.length, 0);
+    const dataSize = sampleCount * 2;
+    const buffer = new ArrayBuffer(44 + dataSize);
+    const view = new DataView(buffer);
+    const samples = new Float32Array(sampleCount);
+    let sampleOffset = 0;
+
+    chunks.forEach(chunk => {
+        samples.set(chunk, sampleOffset);
+        sampleOffset += chunk.length;
+    });
+
+    const writeString = (offset, value) => {
+        for (let index = 0; index < value.length; index++) {
+            view.setUint8(offset + index, value.charCodeAt(index));
+        }
+    };
+
+    writeString(0, "RIFF");
+    view.setUint32(4, 36 + dataSize, true);
+    writeString(8, "WAVE");
+    writeString(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeString(36, "data");
+    view.setUint32(40, dataSize, true);
+
+    for (let index = 0; index < sampleCount; index++) {
+        const sample = Math.max(-1, Math.min(1, samples[index]));
+        view.setInt16(44 + index * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    }
+
+    return new Blob([buffer], { type: "audio/wav" });
+};
+
 const InterviewPrep = () => {
     // Session State
     const [step, setStep] = useState(1); // 1 = Setup, 2 = Chat
@@ -29,11 +70,14 @@ const InterviewPrep = () => {
     const [jobRole, setJobRole] = useState("");
     const [customRole, setCustomRole] = useState("");
     const [difficulty, setDifficulty] = useState("Medium");
+    const [resumeFile, setResumeFile] = useState(null);
 
     // Chat State
     const [messages, setMessages] = useState([]); // Array of { sender: 'ai'|'user', text: '' }
     const [input, setInput] = useState("");
     const [showEndModal, setShowEndModal] = useState(false);
+    const [ending, setEnding] = useState(false);
+    const [interviewEnded, setInterviewEnded] = useState(false);
 
     // Interview Mode
     const [interviewMode, setInterviewMode] = useState("text");
@@ -42,11 +86,20 @@ const InterviewPrep = () => {
     const [isListening, setIsListening] = useState(false);
     const [voiceSupported, setVoiceSupported] = useState(false);
     const [voiceTranscript, setVoiceTranscript] = useState("");
+    const [voiceError, setVoiceError] = useState("");
     const [voiceLoading, setVoiceLoading] = useState(false);
+    const [microphoneStarting, setMicrophoneStarting] = useState(false);
+    const [transcribing, setTranscribing] = useState(false);
 
     const websocketRef = useRef(null);
-    const recognitionRef = useRef(null);
     const audioRef = useRef(null);
+    const mediaStreamRef = useRef(null);
+    const audioContextRef = useRef(null);
+    const audioSourceRef = useRef(null);
+    const audioProcessorRef = useRef(null);
+    const silenceGainRef = useRef(null);
+    const sampleChunksRef = useRef([]);
+    const recordingSampleRateRef = useRef(0);
 
     // Auto-scroll to bottom
     const chatEndRef = useRef(null);
@@ -59,6 +112,47 @@ const InterviewPrep = () => {
         const storedEmail = localStorage.getItem('userEmail');
         if (storedEmail) setEmail(storedEmail);
     }, []);
+
+    const releaseAudioCapture = React.useCallback(() => {
+        if (audioProcessorRef.current) {
+            audioProcessorRef.current.onaudioprocess = null;
+            audioProcessorRef.current.disconnect();
+            audioProcessorRef.current = null;
+        }
+        if (audioSourceRef.current) {
+            audioSourceRef.current.disconnect();
+            audioSourceRef.current = null;
+        }
+        if (silenceGainRef.current) {
+            silenceGainRef.current.disconnect();
+            silenceGainRef.current = null;
+        }
+        if (mediaStreamRef.current) {
+            mediaStreamRef.current.getTracks().forEach(track => track.stop());
+            mediaStreamRef.current = null;
+        }
+        if (audioContextRef.current) {
+            const audioContext = audioContextRef.current;
+            audioContextRef.current = null;
+            if (audioContext.state !== "closed") {
+                audioContext.close().catch(error => {
+                    console.error("Could not close the microphone audio context:", error);
+                });
+            }
+        }
+    }, []);
+
+    useEffect(() => {
+        const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+        setVoiceSupported(Boolean(navigator.mediaDevices?.getUserMedia && AudioContextConstructor));
+
+        return () => {
+            releaseAudioCapture();
+            if (websocketRef.current) {
+                websocketRef.current.close();
+            }
+        };
+    }, [releaseAudioCapture]);
 
     // --- HANDLERS ---
     const connectVoiceWebSocket = (id) => {
@@ -127,50 +221,6 @@ const InterviewPrep = () => {
             console.log("Voice interview disconnected.");
         };
     };
-    const initializeSpeechRecognition = () => {
-        const SpeechRecognition =
-            window.SpeechRecognition ||
-            window.webkitSpeechRecognition;
-
-        if (!SpeechRecognition) {
-            setVoiceSupported(false);
-            alert("Speech recognition is not supported. Please use Chrome or Edge.");
-            return;
-        }
-
-        const recognition = new SpeechRecognition();
-
-        recognition.lang = "en-US";
-        recognition.continuous = false;
-        recognition.interimResults = true;
-
-        recognition.onstart = () => {
-            setIsListening(true);
-            setVoiceTranscript("");
-        };
-
-        recognition.onresult = (event) => {
-            let transcript = "";
-
-            for (let i = event.resultIndex; i < event.results.length; i++) {
-                transcript += event.results[i][0].transcript;
-            }
-
-            setVoiceTranscript(transcript);
-        };
-
-        recognition.onerror = (event) => {
-            console.error("Speech recognition error:", event.error);
-            setIsListening(false);
-        };
-
-        recognition.onend = () => {
-            setIsListening(false);
-        };
-
-        recognitionRef.current = recognition;
-        setVoiceSupported(true);
-    };
     const handleVoiceSubmit = () => {
         const answer = voiceTranscript.trim();
 
@@ -192,23 +242,95 @@ const InterviewPrep = () => {
             content: answer
         }));
     };
-    const startListening = () => {
-        if (!recognitionRef.current) {
-            initializeSpeechRecognition();
-        }
+    const startListening = async () => {
+        if (!voiceSupported || isListening || voiceLoading || microphoneStarting) return;
 
-        if (recognitionRef.current && !isListening) {
-            try {
-                recognitionRef.current.start();
-            } catch (error) {
-                console.error("Could not start microphone:", error);
+        setMicrophoneStarting(true);
+        setVoiceError("");
+        setVoiceTranscript("");
+        sampleChunksRef.current = [];
+
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+                audio: { channelCount: 1 }
+            });
+            mediaStreamRef.current = stream;
+
+            const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+            const audioContext = new AudioContextConstructor();
+            audioContextRef.current = audioContext;
+            await audioContext.resume();
+
+            const source = audioContext.createMediaStreamSource(stream);
+            const processor = audioContext.createScriptProcessor(4096, 1, 1);
+            const silenceGain = audioContext.createGain();
+            silenceGain.gain.value = 0;
+
+            processor.onaudioprocess = event => {
+                sampleChunksRef.current.push(
+                    new Float32Array(event.inputBuffer.getChannelData(0))
+                );
+                event.outputBuffer.getChannelData(0).fill(0);
+            };
+
+            source.connect(processor);
+            processor.connect(silenceGain);
+            silenceGain.connect(audioContext.destination);
+
+            audioSourceRef.current = source;
+            audioProcessorRef.current = processor;
+            silenceGainRef.current = silenceGain;
+            recordingSampleRateRef.current = audioContext.sampleRate;
+            setIsListening(true);
+        } catch (error) {
+            releaseAudioCapture();
+            console.error("Could not start microphone recording:", error);
+            if (error.name === "NotAllowedError" || error.name === "PermissionDeniedError") {
+                setVoiceError("Microphone access was denied. Allow microphone access in your browser settings.");
+            } else if (error.name === "NotFoundError" || error.name === "DevicesNotFoundError") {
+                setVoiceError("No microphone was found. Check that a microphone is connected and enabled.");
+            } else {
+                setVoiceError(error.message || "Could not start microphone recording.");
             }
+        } finally {
+            setMicrophoneStarting(false);
         }
     };
 
-    const stopListening = () => {
-        if (recognitionRef.current && isListening) {
-            recognitionRef.current.stop();
+    const stopListening = async () => {
+        if (!isListening) return;
+
+        setIsListening(false);
+        const sampleChunks = sampleChunksRef.current;
+        sampleChunksRef.current = [];
+        const sampleRate = recordingSampleRateRef.current;
+        releaseAudioCapture();
+
+        const audio = createWavBlob(sampleChunks, sampleRate);
+        if (audio.size <= 44) {
+            setVoiceError("No audio was recorded. Try again and speak after recording starts.");
+            return;
+        }
+
+        setVoiceLoading(true);
+        setTranscribing(true);
+        setVoiceError("");
+        try {
+            const transcript = await transcribeVoiceAnswer(sessionId, audio);
+            setVoiceTranscript(transcript);
+            if (!transcript.trim()) {
+                setVoiceError("No speech was detected. Try again and speak after recording starts.");
+            }
+        } catch (error) {
+            console.error("Murf Finch-Indic transcription failed:", error);
+            setVoiceError(
+                error.response?.data?.detail ||
+                error.message ||
+                "Murf Finch-Indic could not transcribe this recording. Please try again."
+            );
+        } finally {
+            setVoiceLoading(false);
+            setTranscribing(false);
         }
     };
     const handleStart = async (e) => {
@@ -217,7 +339,12 @@ const InterviewPrep = () => {
         try {
             localStorage.setItem('userEmail', email);
             const finalJobRole = jobRole === "Other" ? customRole : jobRole;
-            const data = await startInterview(email, finalJobRole, difficulty);
+            if (!resumeFile) {
+                alert("Please upload your resume as a PDF.");
+                return;
+            }
+
+            const data = await startInterview(email, finalJobRole, difficulty, resumeFile);
             setSessionId(data.session_id);
             setMessages([{ sender: 'ai', text: data.message }]);
             setStep(2);
@@ -231,11 +358,10 @@ const InterviewPrep = () => {
             // Connect voice services only when Voice Interview is selected
             if (interviewMode === "voice") {
                 connectVoiceWebSocket(data.session_id);
-                initializeSpeechRecognition();
             } // Move to Chat Screen
         } catch (error) {
             console.error(error);
-            alert("Failed to start interview. Please check your backend connection.");
+            alert(error.response?.data?.detail || "Failed to start interview. Please check your backend connection.");
         } finally {
             setLoading(false);
         }
@@ -264,11 +390,40 @@ const InterviewPrep = () => {
         }
     };
 
-    const handleEndSession = () => {
+    const handleEndSession = async () => {
+        if (!sessionId || ending) return;
+
+        setEnding(true);
+        try {
+            const data = await endInterview(sessionId);
+            setInterviewEnded(true);
+            setShowEndModal(false);
+
+            if (websocketRef.current) {
+                websocketRef.current.close();
+                websocketRef.current = null;
+            }
+            if (audioRef.current) {
+                audioRef.current.pause();
+            }
+
+            setMessages(prev => [...prev, { sender: 'ai', text: data.report }]);
+        } catch (error) {
+            console.error(error);
+            alert(error.response?.data?.detail || "Could not generate the interview report. Please try again.");
+        } finally {
+            setEnding(false);
+        }
+    };
+
+    const handleNewInterview = () => {
         setStep(1);
         setShowEndModal(false);
         setSessionId(null);
         setMessages([]);
+        setInterviewEnded(false);
+        setInput("");
+        setVoiceTranscript("");
     };
 
     // --- MODAL COMPONENTS ---
@@ -294,18 +449,20 @@ const InterviewPrep = () => {
                     <div style={{ fontSize: '3rem', marginBottom: '20px' }}>⚠️</div>
                     <h2 className="serif-title" style={{ fontSize: '1.8rem', marginBottom: '15px' }}>End Interview?</h2>
                     <p style={{ color: 'var(--text-muted)', marginBottom: '30px', lineHeight: '1.6' }}>
-                        Your progress will be saved in your history. Are you sure you want to terminate this session?
+                        Your interview transcript is saved. Gemini will review the complete conversation and generate your final report.
                     </p>
                     <div style={{ display: 'flex', gap: '15px' }}>
                         <button
                             onClick={handleEndSession}
+                            disabled={ending || loading || voiceLoading || isListening}
                             className="pill-button"
                             style={{ flex: 1, background: 'var(--primary-gradient)', color: '#0c111d' }}
                         >
-                            YES, END
+                            {ending ? "GENERATING REPORT..." : "END & GET REPORT"}
                         </button>
                         <button
                             onClick={() => setShowEndModal(false)}
+                            disabled={ending}
                             className="pill-button"
                             style={{ flex: 1, background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-main)', boxShadow: 'none' }}
                         >
@@ -345,7 +502,22 @@ const InterviewPrep = () => {
                         </div>
 
                         <div className="step-card">
-                            <span className="step-number">STEP 02. TARGETING</span>
+                            <span className="step-number">STEP 02. RESUME</span>
+                            <h2 className="step-title serif-title">Upload Your Resume</h2>
+                            <input
+                                type="file"
+                                className="input-field"
+                                accept="application/pdf,.pdf"
+                                onChange={e => setResumeFile(e.target.files?.[0] || null)}
+                                required
+                            />
+                            <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '10px' }}>
+                                Extracted resume text is saved with the session and used to tailor questions to your skills and experience.
+                            </p>
+                        </div>
+
+                        <div className="step-card">
+                            <span className="step-number">STEP 03. TARGETING</span>
                             <h2 className="step-title serif-title">Set Your Role & Difficulty</h2>
                             <div style={{ marginBottom: '20px' }}>
                                 <label style={{
@@ -460,20 +632,31 @@ const InterviewPrep = () => {
                                     {jobRole} — <span style={{ color: 'var(--primary)' }}>{difficulty}</span>
                                 </h2>
                             </div>
-                            <button
-                                onClick={() => setShowEndModal(true)}
-                                className="pill-button"
-                                style={{
-                                    background: 'transparent',
-                                    border: '1px solid #e74c3c',
-                                    color: '#e74c3c',
-                                    padding: '8px 20px',
-                                    fontSize: '0.75rem',
-                                    boxShadow: 'none'
-                                }}
-                            >
-                                END SESSION
-                            </button>
+                            {interviewEnded ? (
+                                <button
+                                    onClick={handleNewInterview}
+                                    className="pill-button"
+                                    style={{ padding: '8px 20px', fontSize: '0.75rem' }}
+                                >
+                                    NEW INTERVIEW
+                                </button>
+                            ) : (
+                                <button
+                                    onClick={() => setShowEndModal(true)}
+                                    disabled={loading || voiceLoading || isListening}
+                                    className="pill-button"
+                                    style={{
+                                        background: 'transparent',
+                                        border: '1px solid #e74c3c',
+                                        color: '#e74c3c',
+                                        padding: '8px 20px',
+                                        fontSize: '0.75rem',
+                                        boxShadow: 'none'
+                                    }}
+                                >
+                                    END SESSION
+                                </button>
+                            )}
                         </div>
 
                         <div style={{
@@ -527,7 +710,7 @@ const InterviewPrep = () => {
                             )}
                             <div ref={chatEndRef} />
                         </div>
-                        {interviewMode === "voice" && (
+                        {interviewMode === "voice" && !interviewEnded && (
                             <div style={{
                                 marginBottom: '20px',
                                 padding: '20px',
@@ -543,7 +726,7 @@ const InterviewPrep = () => {
                                     color: 'var(--text-muted)',
                                     marginBottom: '15px'
                                 }}>
-                                    Speak your answer after starting the microphone.
+                                    Record your answer, then Murf Finch-Indic will transcribe it for you to review.
                                 </p>
 
                                 <div style={{
@@ -557,7 +740,7 @@ const InterviewPrep = () => {
                                             type="button"
                                             className="pill-button"
                                             onClick={startListening}
-                                            disabled={!voiceSupported || voiceLoading}
+                                            disabled={!voiceSupported || voiceLoading || microphoneStarting || interviewEnded}
                                         >
                                             🎙️ START RECORDING
                                         </button>
@@ -573,9 +756,33 @@ const InterviewPrep = () => {
                                     )}
                                 </div>
 
+                                {microphoneStarting && (
+                                    <p style={{ color: 'var(--text-muted)', marginTop: '15px' }}>
+                                        Requesting microphone access...
+                                    </p>
+                                )}
+
                                 {isListening && (
                                     <p style={{ color: '#e74c3c', marginTop: '15px' }}>
                                         Listening... Speak now.
+                                    </p>
+                                )}
+
+                                {transcribing && (
+                                    <p style={{ color: 'var(--text-muted)', marginTop: '15px' }}>
+                                        Transcribing your answer with Murf Finch-Indic...
+                                    </p>
+                                )}
+
+                                {!voiceSupported && (
+                                    <p role="alert" style={{ color: '#e74c3c', marginTop: '15px' }}>
+                                        Microphone recording is not supported in this browser.
+                                    </p>
+                                )}
+
+                                {voiceError && (
+                                    <p role="alert" style={{ color: '#e74c3c', marginTop: '15px' }}>
+                                        {voiceError}
                                     </p>
                                 )}
 
@@ -599,10 +806,11 @@ const InterviewPrep = () => {
                                     disabled={!voiceTranscript.trim() || voiceLoading || isListening}
                                     style={{ marginTop: '15px' }}
                                 >
-                                    {voiceLoading ? "PROCESSING..." : "SUBMIT ANSWER"}
+                                    {transcribing ? "TRANSCRIBING..." : voiceLoading ? "PROCESSING..." : "SUBMIT ANSWER"}
                                 </button>
                             </div>
                         )}
+                        {!interviewEnded && interviewMode === "text" && (
                         <form onSubmit={handleSend} style={{ display: 'flex', gap: '15px' }}>
                             <input
                                 type="text"
@@ -623,6 +831,7 @@ const InterviewPrep = () => {
                                 SEND
                             </button>
                         </form>
+                        )}
                     </div>
                 )
             }

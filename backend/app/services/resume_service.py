@@ -7,7 +7,7 @@ import re
 
 # Initialize Gemini
 llm = ChatGoogleGenerativeAI(
-    model="gemini-2.5-flash", 
+    model="gemini-4-hydrogen", 
     google_api_key=settings.GOOGLE_API_KEY,
     temperature=0.3
 )
@@ -105,40 +105,4 @@ async def analyze_resume_with_llm(resume_text: str, job_role: str) -> dict:
             "structure_feedback": "Check content order.",
             "improvement_plan": ["Contact support or try another PDF."],
             "summary": "Analysis parsing failed."
-        }
-
-async def extract_search_params_from_resume(resume_text: str) -> dict:
-    """
-    Scans a resume specifically to generate Job Search parameters.
-    Does NOT calculate ATS score.
-    """
-    template = """
-    Act as a Job Search Assistant. Read the following resume text and extract the best parameters to search for a new job.
-    
-    Return a strictly valid JSON object with these keys:
-    1. "role": (The most suitable job title for this candidate, e.g., "Senior Backend Engineer")
-    2. "experience_level": (e.g., "Entry Level", "Mid Level", "Senior", or "Internship")
-    3. "skills": (Top 3 most relevant technical skills for search)
-    4. "years_of_experience": (Total years of experience as an integer, e.g., 2)
-    
-    Resume Text:
-    {resume_text}
-    """
-    
-    prompt = PromptTemplate(template=template, input_variables=["resume_text"])
-    chain = prompt | llm
-    
-    response = await chain.ainvoke({"resume_text": resume_text})
-    
-    content = response.content.strip()
-    content = re.sub(r"```json|```", "", content)
-    
-    try:
-        return json.loads(content)
-    except json.JSONDecodeError:
-        return {
-            "role": "Software Engineer", 
-            "experience_level": "Entry Level", 
-            "skills": [],
-            "years_of_experience": 0
         }
