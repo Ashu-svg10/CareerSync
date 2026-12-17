@@ -1,8 +1,8 @@
-# CareerSync (CareerView): AI-Powered Career Assistant
+# CareerSync (CareerView.AI): AI-Powered Career Assistant
 
 > **Optimize your resume and prepare for interviews with AI-powered assistance.**
 
-CareerSync, presented in the app as **CareerView**, is a full-stack AI-powered career assistant designed to simplify resume analysis and interview preparation. It combines Google's **Gemini LLM** with an interactive AI mock interviewer supporting both text and voice communication.
+CareerSync, presented in the app as **CareerView.AI**, is a full-stack AI-powered career assistant designed to simplify resume analysis and interview preparation. It combines Google's **Gemini LLM** with an interactive AI mock interviewer supporting both text and voice communication.
 
 The platform helps candidates improve their resumes and practice technical interviews in a realistic environment.
 
