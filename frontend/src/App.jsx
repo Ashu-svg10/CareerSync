@@ -2,6 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import ResumeAnalyzer from './pages/ResumeAnalyzer';
 import InterviewPrep from './pages/InterviewPrep';
+import Login from './pages/Login';
+import ProtectedRoute from './components/ProtectedRoute';
+import { AuthProvider, useAuth } from './context/AuthContext';
 
 // Helper component to add 'active' styling to nav links
 const NavLink = ({ to, children, disabled }) => {
@@ -106,6 +109,131 @@ const Footer = () => (
     </footer>
 );
 
+const AppShell = ({ theme, toggleTheme, rotation }) => {
+    const { isAuthenticated, user, logout } = useAuth();
+    const initials = (user?.full_name || user?.email || '?')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0].toUpperCase())
+        .join('');
+
+    return (
+        <div style={{ fontFamily: "'Inter', sans-serif", minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+            <ThemeToggle theme={theme} toggleTheme={toggleTheme} rotation={rotation} />
+
+            {/* Header with CareerView Branding */}
+            <header className="app-header" style={{
+                background: 'var(--glass-bg)',
+                borderBottom: '1px solid var(--glass-border)',
+                backdropFilter: 'blur(30px)',
+                position: 'sticky',
+                top: 0,
+                zIndex: 100
+            }}>
+                {/* CareerView Title */}
+                <div className="brand-container" style={{
+                    textAlign: 'center',
+                    padding: '30px 20px 20px',
+                    borderBottom: isAuthenticated ? '1px solid var(--border)' : 'none'
+                }}>
+                    <h1 className="serif-title" style={{
+                        fontSize: '2.5rem',
+                        margin: 0,
+                        background: 'var(--primary-gradient)',
+                        WebkitBackgroundClip: 'text',
+                        WebkitTextFillColor: 'transparent',
+                        backgroundClip: 'text',
+                        letterSpacing: '4px',
+                        fontWeight: '900'
+                    }}>
+                        CareerView
+                    </h1>
+                    <p style={{
+                        color: 'var(--text-muted)',
+                        fontSize: '0.8rem',
+                        marginTop: '8px',
+                        letterSpacing: '3px',
+                        textTransform: 'uppercase',
+                        fontWeight: '700'
+                    }}>
+                        AI-Powered Career Intelligence
+                    </p>
+                </div>
+
+                {/* Navigation Sections (only visible after sign-in) */}
+                {isAuthenticated && (
+                    <nav className="main-nav" style={{
+                        padding: '15px 20px',
+                        display: 'flex',
+                        gap: '15px',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        flexWrap: 'wrap'
+                    }}>
+                        <NavLink to="/">Resume Analyzer</NavLink>
+                        <NavLink to="/interview">Interview Prep</NavLink>
+
+                        <div className="nav-user-bar">
+                            {user?.avatar_url ? (
+                                <img
+                                    src={user.avatar_url}
+                                    alt={user.full_name || user.email}
+                                    className="nav-user-avatar"
+                                    referrerPolicy="no-referrer"
+                                />
+                            ) : (
+                                <span className="nav-user-initials" aria-hidden="true">
+                                    {initials}
+                                </span>
+                            )}
+                            <span className="nav-user-email" title={user?.email}>
+                                {user?.email}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={logout}
+                                className="nav-logout-btn"
+                            >
+                                Sign Out
+                            </button>
+                        </div>
+                    </nav>
+                )}
+            </header>
+
+            {/* Page Content */}
+            <div style={{ flex: 1 }}>
+                <Routes>
+                    <Route path="/login" element={<Login theme={theme} />} />
+                    <Route
+                        path="/"
+                        element={
+                            <ProtectedRoute>
+                                <ResumeAnalyzer />
+                            </ProtectedRoute>
+                        }
+                    />
+                    <Route
+                        path="/interview"
+                        element={
+                            <ProtectedRoute>
+                                <InterviewPrep />
+                            </ProtectedRoute>
+                        }
+                    />
+                    <Route
+                        path="*"
+                        element={<Navigate to={isAuthenticated ? '/' : '/login'} replace />}
+                    />
+                </Routes>
+            </div>
+
+            <Footer />
+        </div>
+    );
+};
+
 function App() {
     const [theme, setTheme] = useState(localStorage.getItem('theme') || 'dark');
     const [rotation, setRotation] = useState(0);
@@ -122,71 +250,9 @@ function App() {
 
     return (
         <Router>
-            <div style={{ fontFamily: "'Inter', sans-serif", minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-                <ThemeToggle theme={theme} toggleTheme={toggleTheme} rotation={rotation} />
-
-                {/* Header with CareerView Branding */}
-                <header className="app-header" style={{
-                    background: 'var(--glass-bg)',
-                    borderBottom: '1px solid var(--glass-border)',
-                    backdropFilter: 'blur(30px)',
-                    position: 'sticky',
-                    top: 0,
-                    zIndex: 100
-                }}>
-                    {/* CareerView Title */}
-                    <div className="brand-container" style={{
-                        textAlign: 'center',
-                        padding: '30px 20px 20px',
-                        borderBottom: '1px solid var(--border)'
-                    }}>
-                        <h1 className="serif-title" style={{
-                            fontSize: '2.5rem',
-                            margin: 0,
-                            background: 'var(--primary-gradient)',
-                            WebkitBackgroundClip: 'text',
-                            WebkitTextFillColor: 'transparent',
-                            backgroundClip: 'text',
-                            letterSpacing: '4px',
-                            fontWeight: '900'
-                        }}>
-                            CareerView
-                        </h1>
-                        <p style={{
-                            color: 'var(--text-muted)',
-                            fontSize: '0.8rem',
-                            marginTop: '8px',
-                            letterSpacing: '3px',
-                            textTransform: 'uppercase',
-                            fontWeight: '700'
-                        }}>
-                            AI-Powered Career Intelligence
-                        </p>
-                    </div>
-
-                    {/* Navigation Sections */}
-                    <nav className="main-nav" style={{
-                        padding: '15px 20px',
-                        display: 'flex',
-                        gap: '15px',
-                        justifyContent: 'center'
-                    }}>
-                        <NavLink to="/">Resume Analyzer</NavLink>
-                        <NavLink to="/interview">Interview Prep</NavLink>
-                    </nav>
-                </header>
-
-                {/* Page Content */}
-                <div style={{ flex: 1 }}>
-                    <Routes>
-                        <Route path="/" element={<ResumeAnalyzer />} />
-                        <Route path="/interview" element={<InterviewPrep />} />
-                        <Route path="*" element={<Navigate to="/" replace />} />
-                    </Routes>
-                </div>
-
-                <Footer />
-            </div>
+            <AuthProvider>
+                <AppShell theme={theme} toggleTheme={toggleTheme} rotation={rotation} />
+            </AuthProvider>
         </Router>
     );
 }

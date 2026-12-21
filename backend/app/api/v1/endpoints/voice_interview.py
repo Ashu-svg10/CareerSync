@@ -5,9 +5,11 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, WebSock
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
+from app.api.deps import get_current_user, get_user_from_token
 from app.core.config import settings
 from app.core.database import SessionLocal, get_db
 from app.models.interview import InterviewSession
+from app.models.user import User
 from app.services.interview_service import generate_interview_response
 
 router = APIRouter()
@@ -19,6 +21,7 @@ MAX_TRANSCRIPTION_UPLOAD_SIZE = 50 * 1024 * 1024
 async def transcribe_voice_answer(
     session_id: int,
     file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     if not settings.MURF_API_KEY.strip():
@@ -34,6 +37,8 @@ async def transcribe_voice_answer(
     )
     if not session:
         raise HTTPException(status_code=404, detail="Interview session not found.")
+    if session.user_email != current_user.email:
+        raise HTTPException(status_code=403, detail="You do not have access to this interview session.")
 
     audio = await file.read(MAX_TRANSCRIPTION_UPLOAD_SIZE + 1)
     if len(audio) > MAX_TRANSCRIPTION_UPLOAD_SIZE:
@@ -62,6 +67,24 @@ async def transcribe_voice_answer(
 
 @router.websocket("/voice/{session_id}")
 async def voice_interview(websocket: WebSocket, session_id: int):
+    token = websocket.query_params.get("token")
+    auth_db = SessionLocal()
+    try:
+        current_user = get_user_from_token(token, auth_db)
+        if not current_user:
+            await websocket.close(code=1008, reason="Authentication required.")
+            return
+
+        session = (
+            auth_db.query(InterviewSession)
+            .filter(InterviewSession.id == session_id)
+            .first()
+        )
+        if not session or session.user_email != current_user.email:
+            await websocket.close(code=1008, reason="Unauthorized interview session.")
+            return
+    finally:
+        auth_db.close()
 
     await websocket.accept()
         # Generate speech for the first interview question

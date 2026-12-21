@@ -1,9 +1,12 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
+from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.interview import InterviewSession
+from app.models.user import User
 from app.services.interview_service import generate_interview_response
 from app.services.resume_service import extract_text_from_pdf
+from app.services.billing_service import refund_usage, reserve_usage
 from pydantic import BaseModel
 
 router = APIRouter()
@@ -17,10 +20,11 @@ class ChatRequest(BaseModel):
 
 @router.post("/start")
 async def start_interview(
-    user_email: str = Form(...),
+    user_email: str = Form(""),
     job_role: str = Form(...),
     difficulty: str = Form("Medium"),
     file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
@@ -44,10 +48,12 @@ async def start_interview(
             detail="Could not extract readable text from the PDF resume."
         )
 
+    reservation = reserve_usage(db, current_user.id, "interview")
+
     try:
         # Create empty session
         new_session = InterviewSession(
-            user_email=user_email,
+            user_email=current_user.email,
             job_role=job_role,
             difficulty=difficulty,
             resume_text=resume_text,
@@ -81,6 +87,7 @@ async def start_interview(
 
         return {"session_id": new_session.id, "message": ai_response}
     except Exception as e:
+        refund_usage(db, current_user.id, reservation)
         print(f"ERROR starting interview: {str(e)}")
         if isinstance(e, HTTPException):
             raise e
@@ -88,7 +95,11 @@ async def start_interview(
 
 
 @router.post("/chat")
-async def chat_interview(request: ChatRequest, db: Session = Depends(get_db)):
+async def chat_interview(
+    request: ChatRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
     """
     User sends an answer -> AI evaluates -> AI asks next Q.
     """
@@ -96,6 +107,8 @@ async def chat_interview(request: ChatRequest, db: Session = Depends(get_db)):
     session = db.query(InterviewSession).filter(InterviewSession.id == request.session_id).first()
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
+    if session.user_email != current_user.email:
+        raise HTTPException(status_code=403, detail="You do not have access to this interview session.")
 
     # 2. Append User Answer to History
     current_history = list(session.history) # Copy list
@@ -123,7 +136,11 @@ async def chat_interview(request: ChatRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/end/{session_id}")
-async def end_interview(session_id: int, db: Session = Depends(get_db)):
+async def end_interview(
+    session_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
     """Generate a final report from the complete saved interview transcript."""
     session = (
         db.query(InterviewSession)
@@ -132,6 +149,8 @@ async def end_interview(session_id: int, db: Session = Depends(get_db)):
     )
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
+    if session.user_email != current_user.email:
+        raise HTTPException(status_code=403, detail="You do not have access to this interview session.")
 
     transcript = list(session.history or [])
     if not transcript:
@@ -159,8 +178,14 @@ async def end_interview(session_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/history/{session_id}")
-def get_history(session_id: int, db: Session = Depends(get_db)):
+def get_history(
+    session_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
     session = db.query(InterviewSession).filter(InterviewSession.id == session_id).first()
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
+    if session.user_email != current_user.email:
+        raise HTTPException(status_code=403, detail="You do not have access to this interview session.")
     return session.history

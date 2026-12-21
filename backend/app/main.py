@@ -1,8 +1,12 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
+from app.api.deps import get_current_user
 from app.core.config import settings
 from app.core.database import engine, Base
-from app.api.v1.endpoints import resume, interview, voice_interview
+from app.api.v1.endpoints import auth, billing, resume, interview, voice_interview
 from app.models.interview import InterviewSession  # Ensure interview model is registered
+from app.models.resume import ResumeAnalysis  # Ensure resume model is registered
+from app.models.user import User  # Ensure user model is registered
+from app.models.billing import BillingAccount, PaymentOrder  # Ensure billing models are registered
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
@@ -27,15 +31,23 @@ except Exception as e:
 app = FastAPI(title="CareerView API")
 
 # Configure CORS
+cors_origins = [
+    origin.strip()
+    for origin in (settings.CORS_ORIGINS or "").split(",")
+    if origin.strip()
+] or ["*"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # In production, specify the frontend URL
+    allow_origins=cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 # Include Routers
+app.include_router(auth.router, prefix="/api/v1/auth", tags=["Auth"])
+app.include_router(billing.router, prefix="/api/v1/billing", tags=["Billing"])
 app.include_router(resume.router, prefix="/api/v1/resume", tags=["Resume"])
 app.include_router(interview.router, prefix="/api/v1/interview", tags=["Interview"])
 app.include_router(voice_interview.router, prefix="/api/v1/interview", tags=["Voice Interview"])
@@ -45,7 +57,7 @@ def root():
     return {"message": "CareerView Backend Running 🚀"}
 
 @app.get("/test-email")
-async def test_email_endpoint():
+async def test_email_endpoint(current_user: User = Depends(get_current_user)):
     if not settings.EMAIL_ENABLED:
         raise HTTPException(
             status_code=503,

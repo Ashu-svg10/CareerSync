@@ -1,4 +1,9 @@
+from pathlib import Path
 from pydantic_settings import BaseSettings
+
+_BACKEND_DIR = Path(__file__).resolve().parents[2]
+_ROOT_DIR = _BACKEND_DIR.parent
+
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "CareerView"
@@ -28,8 +33,22 @@ class Settings(BaseSettings):
     MURF_VOICE_ID: str = "Natalie"
     MURF_LOCALE: str = "en-US"
 
+    # Authentication Config
+    JWT_SECRET_KEY: str = ""
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
+    GOOGLE_CLIENT_ID: str = ""
+    CORS_ORIGINS: str = ""
+
+    # Razorpay payments
+    RAZORPAY_KEY_ID: str = ""
+    RAZORPAY_KEY_SECRET: str = ""
+    RAZORPAY_WEBHOOK_SECRET: str = ""
+    RAZORPAY_MOCK_MODE: bool = False
+
     class Config:
         env_file = ".env"
+        env_file = (str(_ROOT_DIR / ".env"), str(_BACKEND_DIR / ".env"))
         extra = "ignore" 
 
 settings = Settings()

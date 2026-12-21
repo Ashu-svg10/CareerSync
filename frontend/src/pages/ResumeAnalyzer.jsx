@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { analyzeResume } from '../services/api';
+import BillingPanel from '../components/BillingPanel';
 
 const POPULAR_ROLES = [
     "Software Engineer",
@@ -34,10 +35,12 @@ const ResumeAnalyzer = () => {
         setLoading(true);
         try {
             const data = await analyzeResume(file, finalJobRole);
+            window.dispatchEvent(new Event('billing:refresh'));
             setResult(data);
         } catch (error) {
             console.error(error);
-            alert("Analysis failed. Please check your API quota or backend connectivity.");
+            if (error.response?.status === 401) return;
+            alert(error.response?.data?.detail || "Analysis failed. Please check your API quota or backend connectivity.");
         } finally {
             setLoading(false);
         }
@@ -98,6 +101,7 @@ const ResumeAnalyzer = () => {
 
     return (
         <div className="analyzer-wrapper">
+            <BillingPanel />
 
             {loading ? (
                 <div className="step-card">

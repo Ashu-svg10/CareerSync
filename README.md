@@ -116,17 +116,40 @@ MURF_API_KEY=your_murf_api_key
 MURF_VOICE_ID=Natalie
 MURF_LOCALE=en-US
 
+# Authentication & Google Sign-In
+JWT_SECRET_KEY=your_long_random_jwt_secret
+ACCESS_TOKEN_EXPIRE_MINUTES=1440
+GOOGLE_CLIENT_ID=your_google_oauth_web_client_id.apps.googleusercontent.com
+CORS_ORIGINS=http://localhost:5173
+
 # Email delivery (disabled by default)
 EMAIL_ENABLED=false
 EMAILJS_SERVICE_ID=
 EMAILJS_TEMPLATE_ID=
 EMAILJS_PUBLIC_KEY=
 EMAILJS_PRIVATE_KEY=
+
+# Razorpay payments (use test keys for local development)
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+RAZORPAY_WEBHOOK_SECRET=
 ```
 
 **Important:** Never commit your `.env` file or expose your API keys publicly.
 
-The backend requires `DATABASE_URL` and `GOOGLE_API_KEY`. Murf credentials are required for voice transcription and speech generation. EmailJS credentials are only needed when `EMAIL_ENABLED=true`.
+The backend requires `DATABASE_URL` and `GOOGLE_API_KEY`. Murf credentials are required for voice transcription and speech generation. EmailJS credentials are only needed when `EMAIL_ENABLED=true`. Razorpay credentials enable checkout; use your test-mode API keys until you are ready to accept live payments.
+
+### Razorpay package
+
+Signed-in users get **2 free uses total**, shared between resume analyses and interview starts. After those are used, the one-time **₹40** package adds **10 interview starts and 5 resume analyses**. The backend enforces usage and verifies payment signatures and captured payment details before granting credits.
+
+Configure `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `backend/.env`. For reliable credit fulfillment when a user closes checkout before returning to the app, configure a Razorpay webhook for the `payment.captured` event at:
+
+```text
+https://your-domain/api/v1/billing/webhook
+```
+
+Set the webhook's signing secret as `RAZORPAY_WEBHOOK_SECRET`. The webhook is optional for local checkout testing; the signed checkout response is verified directly with Razorpay.
 
 ### 4. Run the Backend
 
@@ -247,4 +270,3 @@ CareerSync/
 ## Contributing
 
 Contributions are welcome! Feel free to fork the repository, create a feature branch, and submit a pull request.
-

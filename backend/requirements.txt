@@ -6,6 +6,8 @@ pydantic
 pydantic-settings
 python-dotenv
 python-multipart
+PyJWT
+google-auth
 
 langchain
 langchain-core
@@ -14,6 +16,9 @@ langchain-google-genai
 pymupdf
 murf
 requests
+
+# Razorpay payment gateway
+razorpay==1.4.2
 
 # Optional development/WebSocket scripts
 websockets

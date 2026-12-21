@@ -1,5 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { startInterview, sendChatMessage, endInterview, transcribeVoiceAnswer } from '../services/api';
+import {
+    startInterview,
+    sendChatMessage,
+    endInterview,
+    transcribeVoiceAnswer,
+    getVoiceWebSocketUrl,
+} from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import BillingPanel from '../components/BillingPanel';
 
 const POPULAR_ROLES = [
     "Software Engineer",
@@ -60,13 +68,15 @@ const createWavBlob = (chunks, sampleRate) => {
 };
 
 const InterviewPrep = () => {
+    const { user, token } = useAuth();
+
     // Session State
     const [step, setStep] = useState(1); // 1 = Setup, 2 = Chat
     const [sessionId, setSessionId] = useState(null);
     const [loading, setLoading] = useState(false);
 
     // Form Inputs
-    const [email, setEmail] = useState("");
+    const [email, setEmail] = useState(user?.email || "");
     const [jobRole, setJobRole] = useState("");
     const [customRole, setCustomRole] = useState("");
     const [difficulty, setDifficulty] = useState("Medium");
@@ -107,11 +117,12 @@ const InterviewPrep = () => {
         chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
 
-    // Load email from localStorage
+    // Sync email with the authenticated account
     useEffect(() => {
-        const storedEmail = localStorage.getItem('userEmail');
-        if (storedEmail) setEmail(storedEmail);
-    }, []);
+        if (user?.email) {
+            setEmail(user.email);
+        }
+    }, [user]);
 
     const releaseAudioCapture = React.useCallback(() => {
         if (audioProcessorRef.current) {
@@ -156,11 +167,7 @@ const InterviewPrep = () => {
 
     // --- HANDLERS ---
     const connectVoiceWebSocket = (id) => {
-    const WS_URL = `ws://${window.location.hostname}:8000/api/v1`;
-
-    const ws = new WebSocket(
-        `${WS_URL}/interview/voice/${id}`
-    );
+        const ws = new WebSocket(getVoiceWebSocketUrl(id, token));
 
         websocketRef.current = ws;
 
@@ -345,6 +352,7 @@ const InterviewPrep = () => {
             }
 
             const data = await startInterview(email, finalJobRole, difficulty, resumeFile);
+            window.dispatchEvent(new Event('billing:refresh'));
             setSessionId(data.session_id);
             setMessages([{ sender: 'ai', text: data.message }]);
             setStep(2);
@@ -361,6 +369,7 @@ const InterviewPrep = () => {
             } // Move to Chat Screen
         } catch (error) {
             console.error(error);
+            if (error.response?.status === 401) return;
             alert(error.response?.data?.detail || "Failed to start interview. Please check your backend connection.");
         } finally {
             setLoading(false);
@@ -384,6 +393,7 @@ const InterviewPrep = () => {
             setMessages(prev => [...prev, { sender: 'ai', text: data.message }]);
         } catch (error) {
             console.error(error);
+            if (error.response?.status === 401) return;
             alert("Error sending message. Please try again.");
         } finally {
             setLoading(false);
@@ -410,6 +420,7 @@ const InterviewPrep = () => {
             setMessages(prev => [...prev, { sender: 'ai', text: data.report }]);
         } catch (error) {
             console.error(error);
+            if (error.response?.status === 401) return;
             alert(error.response?.data?.detail || "Could not generate the interview report. Please try again.");
         } finally {
             setEnding(false);
@@ -476,6 +487,7 @@ const InterviewPrep = () => {
 
     return (
         <div className="analyzer-wrapper">
+            {step === 1 && <BillingPanel />}
             <h1 className="serif-title" style={{ textAlign: 'center', marginBottom: '40px' }}>
                 AI Mock Interview
             </h1>
@@ -489,12 +501,19 @@ const InterviewPrep = () => {
                             <h2 className="step-title serif-title">Enter Your Details</h2>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
                                 <div className="secure-input-wrapper">
+                                    <span className="secure-badge">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                                        </svg>
+                                        Verified Signed-In Account
+                                    </span>
                                     <input
                                         type="email"
                                         className="input-field"
                                         value={email}
-                                        onChange={e => setEmail(e.target.value)}
-                                        placeholder="Enter your professional email"
+                                        readOnly
+                                        placeholder="Signed-in account email"
                                         required
                                     />
                                 </div>
