@@ -68,7 +68,7 @@ const createWavBlob = (chunks, sampleRate) => {
 };
 
 const InterviewPrep = () => {
-    const { user, token } = useAuth();
+    const { user, token, isAuthenticated } = useAuth();
 
     // Session State
     const [step, setStep] = useState(1); // 1 = Setup, 2 = Chat
@@ -88,6 +88,7 @@ const InterviewPrep = () => {
     const [showEndModal, setShowEndModal] = useState(false);
     const [ending, setEnding] = useState(false);
     const [interviewEnded, setInterviewEnded] = useState(false);
+    const [report, setReport] = useState(null);
 
     // Interview Mode
     const [interviewMode, setInterviewMode] = useState("text");
@@ -417,7 +418,12 @@ const InterviewPrep = () => {
                 audioRef.current.pause();
             }
 
-            setMessages(prev => [...prev, { sender: 'ai', text: data.report }]);
+            if (isAuthenticated) {
+                setReport(data.report);
+                setMessages(prev => [...prev, { sender: 'ai', text: data.report }]);
+            } else {
+                setMessages(prev => [...prev, { sender: 'ai', text: 'Your interview is complete. Log in or sign up to view your full performance report.' }]);
+            }
         } catch (error) {
             console.error(error);
             if (error.response?.status === 401) return;
