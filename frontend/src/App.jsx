@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Link, Navigate, useLocation } f
 import ResumeAnalyzer from './pages/ResumeAnalyzer';
 import InterviewPrep from './pages/InterviewPrep';
 import Login from './pages/Login';
+import Billing from './pages/Billing';
 import ProtectedRoute from './components/ProtectedRoute';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
@@ -173,6 +174,7 @@ const AppShell = ({ theme, toggleTheme, rotation }) => {
                     }}>
                         <NavLink to="/">Resume Analyzer</NavLink>
                         <NavLink to="/interview">Interview Prep</NavLink>
+                        <NavLink to="/billing">Credits &amp; Billing</NavLink>
 
                         <div className="nav-user-bar">
                             {user?.avatar_url ? (
@@ -219,6 +221,14 @@ const AppShell = ({ theme, toggleTheme, rotation }) => {
                         element={
                             <ProtectedRoute>
                                 <InterviewPrep />
+                            </ProtectedRoute>
+                        }
+                    />
+                    <Route
+                        path="/billing"
+                        element={
+                            <ProtectedRoute>
+                                <Billing />
                             </ProtectedRoute>
                         }
                     />
