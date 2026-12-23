@@ -1,10 +1,32 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import ResumeAnalyzer from './pages/ResumeAnalyzer';
 import InterviewPrep from './pages/InterviewPrep';
 import Login from './pages/Login';
+import Billing from './pages/Billing';
 import ProtectedRoute from './components/ProtectedRoute';
 import { AuthProvider, useAuth } from './context/AuthContext';
+
+const LoginButton = () => {
+    const navigate = useNavigate();
+    return (
+        <button
+            type="button"
+            onClick={() => navigate('/login')}
+            className="pill-button"
+            style={{
+                padding: '10px 24px',
+                fontSize: '0.8rem',
+                background: 'transparent',
+                border: '1px solid var(--border)',
+                color: 'var(--text-main)',
+                boxShadow: 'none'
+            }}
+        >
+            Login
+        </button>
+    );
+};
 
 // Helper component to add 'active' styling to nav links
 const NavLink = ({ to, children, disabled }) => {
@@ -161,70 +183,76 @@ const AppShell = ({ theme, toggleTheme, rotation }) => {
                     </p>
                 </div>
 
-                {/* Navigation Sections (only visible after sign-in) */}
-                {isAuthenticated && (
-                    <nav className="main-nav" style={{
-                        padding: '15px 20px',
-                        display: 'flex',
-                        gap: '15px',
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        flexWrap: 'wrap'
-                    }}>
-                        <NavLink to="/">Resume Analyzer</NavLink>
-                        <NavLink to="/interview">Interview Prep</NavLink>
+                {/* Navigation / Login bar */}
+                <nav className="main-nav" style={{
+                    padding: '15px 20px',
+                    display: 'flex',
+                    gap: '15px',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap'
+                }}>
+                    {isAuthenticated ? (
+                        <>
+                            <div style={{
+                                display: 'flex',
+                                gap: '15px',
+                                alignItems: 'center',
+                                flexWrap: 'wrap'
+                            }}>
+                                <NavLink to="/">Resume Analyzer</NavLink>
+                                <NavLink to="/interview">Interview Prep</NavLink>
+                                <NavLink to="/billing">Credits &amp; Billing</NavLink>
+                            </div>
 
-                        <div className="nav-user-bar">
-                            {user?.avatar_url ? (
-                                <img
-                                    src={user.avatar_url}
-                                    alt={user.full_name || user.email}
-                                    className="nav-user-avatar"
-                                    referrerPolicy="no-referrer"
-                                />
-                            ) : (
-                                <span className="nav-user-initials" aria-hidden="true">
-                                    {initials}
+                            <div className="nav-user-bar">
+                                {user?.avatar_url ? (
+                                    <img
+                                        src={user.avatar_url}
+                                        alt={user.full_name || user.email}
+                                        className="nav-user-avatar"
+                                        referrerPolicy="no-referrer"
+                                    />
+                                ) : (
+                                    <span className="nav-user-initials" aria-hidden="true">
+                                        {initials}
+                                    </span>
+                                )}
+                                <span className="nav-user-email" title={user?.email}>
+                                    {user?.email}
                                 </span>
-                            )}
-                            <span className="nav-user-email" title={user?.email}>
-                                {user?.email}
-                            </span>
-                            <button
-                                type="button"
-                                onClick={logout}
-                                className="nav-logout-btn"
-                            >
-                                Sign Out
-                            </button>
-                        </div>
-                    </nav>
-                )}
+                                <button
+                                    type="button"
+                                    onClick={logout}
+                                    className="nav-logout-btn"
+                                >
+                                    Sign Out
+                                </button>
+                            </div>
+                        </>
+                    ) : (
+                        <LoginButton />
+                    )}
+                </nav>
             </header>
 
             {/* Page Content */}
             <div style={{ flex: 1 }}>
                 <Routes>
                     <Route path="/login" element={<Login theme={theme} />} />
+                    <Route path="/" element={<ResumeAnalyzer />} />
+                    <Route path="/interview" element={<InterviewPrep />} />
                     <Route
-                        path="/"
+                        path="/billing"
                         element={
                             <ProtectedRoute>
-                                <ResumeAnalyzer />
-                            </ProtectedRoute>
-                        }
-                    />
-                    <Route
-                        path="/interview"
-                        element={
-                            <ProtectedRoute>
-                                <InterviewPrep />
+                                <Billing />
                             </ProtectedRoute>
                         }
                     />
                     <Route
                         path="*"
-                        element={<Navigate to={isAuthenticated ? '/' : '/login'} replace />}
+                        element={<Navigate to="/" replace />}
                     />
                 </Routes>
             </div>

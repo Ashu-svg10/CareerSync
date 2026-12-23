@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { analyzeResume } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import BillingPanel from '../components/BillingPanel';
 
 const POPULAR_ROLES = [
@@ -18,6 +19,7 @@ const POPULAR_ROLES = [
 ];
 
 const ResumeAnalyzer = () => {
+    const { isAuthenticated } = useAuth();
     const [file, setFile] = useState(null);
     const [selectedRole, setSelectedRole] = useState("");
     const [customRole, setCustomRole] = useState("");
@@ -101,7 +103,31 @@ const ResumeAnalyzer = () => {
 
     return (
         <div className="analyzer-wrapper">
-            <BillingPanel />
+            {isAuthenticated ? (
+    <BillingPanel />
+) : (
+    <section className="step-card" aria-label="Usage and billing" style={{ marginBottom: '20px' }}>
+        <span className="step-number">USAGE &amp; CREDITS</span>
+        <h2 className="step-title serif-title">Your CareerView plan</h2>
+        <p style={{ color: 'var(--text-muted)', lineHeight: 1.7 }}>
+            2 shared free uses remaining · 0 interview credits · 0 resume analysis credits
+        </p>
+        <p style={{ color: 'var(--text-muted)', marginTop: '8px', lineHeight: 1.7 }}>
+            One-time package: 10 interviews + 5 resume analyses for ₹40.
+        </p>
+        <button
+            type="button"
+            onClick={() => window.location.assign('/login')}
+            className="pill-button"
+            style={{ marginTop: '16px' }}
+        >
+            BUY PACKAGE · ₹40
+        </button>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '12px' }}>
+            Log in or sign up to purchase and track your credits.
+        </p>
+    </section>
+)}
 
             {loading ? (
                 <div className="step-card">
@@ -165,61 +191,80 @@ const ResumeAnalyzer = () => {
                 </form>
             ) : (
                 <div className="result-flow">
-                    <div className="step-card" style={{ textAlign: 'center' }}>
-                        <span className="step-number">EXECUTIVE SUMMARY</span>
-                        <h2 className="step-title serif-title">Analytical Performance Results</h2>
+                    {isAuthenticated ? (
+                        <div className="step-card" style={{ textAlign: 'center' }}>
+                            <span className="step-number">EXECUTIVE SUMMARY</span>
+                            <h2 className="step-title serif-title">Analytical Performance Results</h2>
 
-                        <ScoreCircle score={result.ats_score} />
+                            <ScoreCircle score={result.ats_score} />
 
-                        <div className="section-divider"></div>
+                            <div className="section-divider"></div>
 
-                        <div className="report-grid" style={{ textAlign: 'left', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '30px' }}>
-                            <div className="report-card">
-                                <h3 className="serif-title" style={{ fontSize: '1rem', color: 'var(--primary)', marginBottom: '15px', textTransform: 'uppercase', letterSpacing: '2px', fontWeight: '800' }}>Strengths</h3>
-                                <ul style={{ fontSize: '0.9rem', paddingLeft: '0', listStyleType: 'none', color: 'var(--text-main)' }}>
-                                    {(result.analysis_json?.brief_strengths || []).map((pt, i) => (
-                                        <li key={i} style={{ marginBottom: '12px', paddingLeft: '15px', borderLeft: '2px solid var(--primary)', lineHeight: '1.5' }}>{pt}</li>
+                            <div className="report-grid" style={{ textAlign: 'left', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '30px' }}>
+                                <div className="report-card">
+                                    <h3 className="serif-title" style={{ fontSize: '1rem', color: 'var(--primary)', marginBottom: '15px', textTransform: 'uppercase', letterSpacing: '2px', fontWeight: '800' }}>Strengths</h3>
+                                    <ul style={{ fontSize: '0.9rem', paddingLeft: '0', listStyleType: 'none', color: 'var(--text-main)' }}>
+                                        {(result.analysis_json?.brief_strengths || []).map((pt, i) => (
+                                            <li key={i} style={{ marginBottom: '12px', paddingLeft: '15px', borderLeft: '2px solid var(--primary)', lineHeight: '1.5' }}>{pt}</li>
+                                        ))}
+                                    </ul>
+                                </div>
+                                <div className="report-card">
+                                    <h3 className="serif-title" style={{ fontSize: '1rem', color: 'var(--text-muted)', marginBottom: '15px', textTransform: 'uppercase', letterSpacing: '2px', fontWeight: '800' }}>Refinements</h3>
+                                    <ul style={{ fontSize: '0.9rem', paddingLeft: '0', listStyleType: 'none', color: 'var(--text-main)' }}>
+                                        {(result.analysis_json?.brief_improvements || []).map((pt, i) => (
+                                            <li key={i} style={{ marginBottom: '12px', paddingLeft: '15px', borderLeft: '2px solid var(--secondary)', lineHeight: '1.5' }}>{pt}</li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <div className="section-divider"></div>
+
+                            <div style={{ textAlign: 'left' }}>
+                                <h3 className="serif-title" style={{ fontSize: '1rem', color: 'var(--primary)', marginBottom: '15px', textTransform: 'uppercase', letterSpacing: '2px', fontWeight: '800', textAlign: 'center' }}>Strategic Roadmap</h3>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', justifyContent: 'center' }}>
+                                    {(result.analysis_json?.missing_keywords || []).map((k, i) => (
+                                        <span key={i} className="tag" style={{ background: 'var(--glass-bg)', color: 'var(--primary)', border: '1px solid var(--border)', padding: '6px 15px', borderRadius: '100px', fontSize: '0.75rem', fontWeight: '600' }}>{k}</span>
                                     ))}
-                                </ul>
+                                </div>
                             </div>
-                            <div className="report-card">
-                                <h3 className="serif-title" style={{ fontSize: '1rem', color: 'var(--text-muted)', marginBottom: '15px', textTransform: 'uppercase', letterSpacing: '2px', fontWeight: '800' }}>Refinements</h3>
-                                <ul style={{ fontSize: '0.9rem', paddingLeft: '0', listStyleType: 'none', color: 'var(--text-main)' }}>
-                                    {(result.analysis_json?.brief_improvements || []).map((pt, i) => (
-                                        <li key={i} style={{ marginBottom: '12px', paddingLeft: '15px', borderLeft: '2px solid var(--secondary)', lineHeight: '1.5' }}>{pt}</li>
-                                    ))}
-                                </ul>
+
+                            {result.ats_score === 0 && (
+                                <div style={{ marginTop: '20px', padding: '15px', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid var(--tag-danger)', borderRadius: '12px', fontSize: '0.85rem', color: '#ef4444' }}>
+                                    <strong>Notice:</strong> Score 0 usually indicates a parsing error or empty PDF content. Please ensure your PDF contains searchable text.
+                                </div>
+                            )}
+
+                            <div style={{ marginTop: '40px', fontStyle: 'italic', color: 'var(--primary)', fontSize: '1rem', maxWidth: '450px', margin: '40px auto', opacity: 0.9 }}>
+                                "{result.analysis_json?.motivational_quote || "Your potential is limitless."}"
                             </div>
-                        </div>
 
-                        <div className="section-divider"></div>
-
-                        <div style={{ textAlign: 'left' }}>
-                            <h3 className="serif-title" style={{ fontSize: '1rem', color: 'var(--primary)', marginBottom: '15px', textTransform: 'uppercase', letterSpacing: '2px', fontWeight: '800', textAlign: 'center' }}>Strategic Roadmap</h3>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', justifyContent: 'center' }}>
-                                {(result.analysis_json?.missing_keywords || []).map((k, i) => (
-                                    <span key={i} className="tag" style={{ background: 'var(--glass-bg)', color: 'var(--primary)', border: '1px solid var(--border)', padding: '6px 15px', borderRadius: '100px', fontSize: '0.75rem', fontWeight: '600' }}>{k}</span>
-                                ))}
+                            <div style={{ textAlign: 'center' }}>
+                                <button onClick={() => setResult(null)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', marginTop: '20px', cursor: 'pointer', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '2px', fontWeight: '700' }}>
+                                    NEW ANALYSIS
+                                </button>
                             </div>
                         </div>
-
-                        {result.ats_score === 0 && (
-                            <div style={{ marginTop: '20px', padding: '15px', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid var(--tag-danger)', borderRadius: '12px', fontSize: '0.85rem', color: '#ef4444' }}>
-                                <strong>Notice:</strong> Score 0 usually indicates a parsing error or empty PDF content. Please ensure your PDF contains searchable text.
-                            </div>
-                        )}
-
-                        <div style={{ marginTop: '40px', fontStyle: 'italic', color: 'var(--primary)', fontSize: '1rem', maxWidth: '450px', margin: '40px auto', opacity: 0.9 }}>
-                            "{result.analysis_json?.motivational_quote || "Your potential is limitless."}"
-                        </div>
-
-                        <div style={{ textAlign: 'center' }}>
-                            <button onClick={() => setResult(null)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', marginTop: '20px', cursor: 'pointer', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '2px', fontWeight: '700' }}>
-                                NEW ANALYSIS
+                    ) : (
+                        <div className="step-card" style={{ textAlign: 'center', padding: '60px 20px' }}>
+                            <span className="step-number">LOGIN REQUIRED</span>
+                            <h2 className="step-title serif-title">View Your Results</h2>
+                            <p style={{ color: 'var(--text-muted)', marginBottom: '24px', fontSize: '1rem', lineHeight: '1.6' }}>
+                                Free trials are open to everyone, but viewing your analysis results requires you to log in or sign up.
+                            </p>
+                            <button
+                                onClick={() => window.location.assign('/login')}
+                                className="pill-button"
+                                style={{ marginBottom: '16px' }}
+                            >
+                                LOG IN / SIGN UP
                             </button>
+                            <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                                Already have an account? Sign in to see your full report.
+                            </p>
                         </div>
-                    </div>
-
+                    )}
                 </div>
             )}
         </div>
