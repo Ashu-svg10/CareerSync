@@ -63,7 +63,7 @@ const BillingPanel = () => {
                 amount: order.amount,
                 currency: order.currency,
                 name: 'CareerView',
-                description: '10 interviews + 5 resume analyses',
+                description: `${usage.bundle.interviews} interviews + ${usage.bundle.resume_analyses} resume analyses`,
                 order_id: order.order_id,
                 prefill: { email: user?.email || '' },
                 theme: { color: '#c5a059' },
@@ -115,7 +115,7 @@ const BillingPanel = () => {
                         {' · '}{usage.resume_credits} resume analysis credits
                     </p>
                     <p style={{ color: 'var(--text-muted)', marginTop: '8px', lineHeight: 1.7 }}>
-                        One-time package: 10 interviews + 5 resume analyses for ₹{usage.price_inr}.
+                        One-time package: {usage.bundle.interviews} interviews + {usage.bundle.resume_analyses} resume analyses for ₹{usage.price_inr}.
                     </p>
                     {usage.checkout_enabled ? (
                         <button

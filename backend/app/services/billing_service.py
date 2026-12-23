@@ -7,9 +7,9 @@ from sqlalchemy.orm import Session
 from app.models.billing import BillingAccount
 from app.models.user import User
 
-FREE_USES = 2
-INTERVIEW_CREDITS_PER_PURCHASE = 10
-RESUME_CREDITS_PER_PURCHASE = 5
+FREE_USES = 1
+INTERVIEW_CREDITS_PER_PURCHASE = 3
+RESUME_CREDITS_PER_PURCHASE = 2
 PRICE_INR = 40
 PRICE_PAISE = PRICE_INR * 100
 
@@ -66,8 +66,8 @@ def reserve_usage(db: Session, user_id: int, feature: Feature) -> UsageReservati
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
             detail=(
-                "Your 2 free uses are exhausted. Purchase the ₹40 package "
-                "for 10 interviews and 5 resume analyses to continue."
+                "Your free use is exhausted. Purchase the ₹40 package "
+                "for 3 interviews and 2 resume analyses to continue."
             ),
         )
     db.commit()
