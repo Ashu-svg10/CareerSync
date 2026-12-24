@@ -1,8 +1,8 @@
-# CareerSync (CareerView.AI): AI-Powered Career Assistant
+# CareerPrep.AI: AI-Powered Career Intelligence
 
 > **Optimize your resume and prepare for interviews with AI-powered assistance.**
 
-CareerSync, presented in the app as **CareerView.AI**, is a full-stack AI-powered career assistant designed to simplify resume analysis and interview preparation. It combines Google's **Gemini LLM** with an interactive AI mock interviewer supporting both text and voice communication.
+CareerPrep.AI is a full-stack AI-powered career assistant designed to simplify resume analysis and interview preparation. It combines Google's **Gemini LLM** with an interactive AI mock interviewer supporting both text and voice communication.
 
 The platform helps candidates improve their resumes and practice technical interviews in a realistic environment.
 
@@ -54,7 +54,7 @@ The platform helps candidates improve their resumes and practice technical inter
 
 ## Getting Started
 
-Follow these instructions to run CareerView locally.
+Follow these instructions to run CareerPrep.AI locally.
 
 ### Prerequisites
 - Python 3.10+ (use a Python version compatible with the installed dependencies).
@@ -66,8 +66,8 @@ Follow these instructions to run CareerView locally.
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/adityaprasadsahu-aps/CareerSync.git
-cd CareerSync
+git clone https://github.com/adityaprasadsahu-aps/CareerView.AI.git
+cd CareerView.AI
 ```
 
 ### 2. Backend Setup
@@ -224,7 +224,7 @@ This architecture allows candidates to interact with the AI interviewer through 
 ## Project Structure
 
 ```text
-CareerSync/
+CareerView.AI/
 │
 ├── backend/
 │   ├── app/

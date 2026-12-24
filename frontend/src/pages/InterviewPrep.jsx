@@ -24,7 +24,11 @@ const POPULAR_ROLES = [
     "Other"
 ];
 
-const DIFFICULTIES = ["Easy", "Medium", "Hard"];
+const DIFFICULTIES = [
+    { label: "Fresher", value: "Easy" },
+    { label: "Intermediate", value: "Medium" },
+    { label: "Professional", value: "Hard" },
+];
 
 const createWavBlob = (chunks, sampleRate) => {
     const sampleCount = chunks.reduce((total, chunk) => total + chunk.length, 0);
@@ -617,20 +621,20 @@ const InterviewPrep = () => {
                                 <div style={{ display: 'flex', gap: '15px', justifyContent: 'center', flexWrap: 'wrap' }}>
                                     {DIFFICULTIES.map((diff) => (
                                         <button
-                                            key={diff}
+                                            key={diff.value}
                                             type="button"
-                                            onClick={() => setDifficulty(diff)}
+                                            onClick={() => setDifficulty(diff.value)}
                                             className="pill-button"
                                             style={{
-                                                background: difficulty === diff ? 'var(--primary-gradient)' : 'transparent',
-                                                color: difficulty === diff ? '#0c111d' : 'var(--text-main)',
-                                                border: difficulty === diff ? 'none' : '1px solid var(--border)',
-                                                boxShadow: difficulty === diff ? '0 4px 15px rgba(197, 160, 89, 0.3)' : 'none',
+                                                background: difficulty === diff.value ? 'var(--primary-gradient)' : 'transparent',
+                                                color: difficulty === diff.value ? '#ffffff' : 'var(--text-main)',
+                                                border: difficulty === diff.value ? 'none' : '1px solid var(--border)',
+                                                boxShadow: difficulty === diff.value ? '0 4px 15px rgba(79, 70, 229, 0.25)' : 'none',
                                                 padding: '10px 25px',
                                                 fontSize: '0.8rem'
                                             }}
                                         >
-                                            {diff.toUpperCase()}
+                                            {diff.label.toUpperCase()}
                                         </button>
                                     ))}
                                 </div>

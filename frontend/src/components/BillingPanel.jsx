@@ -62,7 +62,7 @@ const BillingPanel = () => {
                 key: order.key_id,
                 amount: order.amount,
                 currency: order.currency,
-                name: 'CareerView',
+                name: 'CareerPrep.AI',
                 description: `${usage.bundle.interviews} interviews + ${usage.bundle.resume_analyses} resume analyses`,
                 order_id: order.order_id,
                 prefill: { email: user?.email || '' },
@@ -104,7 +104,7 @@ const BillingPanel = () => {
     return (
         <section className="step-card" aria-label="Usage and billing">
             <span className="step-number">USAGE &amp; CREDITS</span>
-            <h2 className="step-title serif-title">Your CareerView plan</h2>
+            <h2 className="step-title serif-title">Your CareerPrep.AI package</h2>
             {loading ? (
                 <p style={{ color: 'var(--text-muted)' }}>Loading your credits...</p>
             ) : usage ? (
