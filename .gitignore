@@ -3,10 +3,16 @@ node_modules/
 venv/
 .venv/
 env/
+backend/.venv/
+frontend/node_modules/
 
 # Environment Variables
 .env
 .env.*
+!.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
 
 # Python
 __pycache__/
@@ -14,6 +20,11 @@ __pycache__/
 *$py.class
 *.so
 .Python
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.log
 build/
 develop-eggs/
 dist/
@@ -36,13 +47,24 @@ build/
 .next/
 out/
 .cache/
+coverage/
+*.lcov
 
 # IDEs
 .vscode/
 .idea/
 *.swp
 *.swo
+.DS_Store
 
 # OS
 .DS_Store
 Thumbs.db
+
+# Local database and generated media
+*.sqlite
+*.sqlite3
+*.db
+uploads/
+temp/
+*.wav

@@ -9,6 +9,7 @@ class InterviewSession(Base):
     user_email = Column(String, index=True)
     job_role = Column(String)
     difficulty = Column(String) # "Easy", "Medium", "Hard"
+    resume_text = Column(Text, nullable=True)
     
     # Stores list of messages: [{"role": "ai", "content": "..."}, {"role": "user", "content": "..."}]
     history = Column(JSON, default=[]) 

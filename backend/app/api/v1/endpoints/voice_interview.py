@@ -1,17 +1,90 @@
 import asyncio
-from app.services.voice_service import generate_speech
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+import logging
+from app.services.voice_service import generate_speech, transcribe_audio
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from app.core.database import SessionLocal
+from app.api.deps import get_current_user, get_user_from_token
+from app.core.config import settings
+from app.core.database import SessionLocal, get_db
 from app.models.interview import InterviewSession
+from app.models.user import User
 from app.services.interview_service import generate_interview_response
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+MAX_TRANSCRIPTION_UPLOAD_SIZE = 50 * 1024 * 1024
+
+
+@router.post("/voice/transcribe/{session_id}")
+async def transcribe_voice_answer(
+    session_id: int,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    if not settings.MURF_API_KEY.strip():
+        raise HTTPException(
+            status_code=503,
+            detail="Voice transcription is not configured. Set MURF_API_KEY on the backend."
+        )
+
+    session = (
+        db.query(InterviewSession)
+        .filter(InterviewSession.id == session_id)
+        .first()
+    )
+    if not session:
+        raise HTTPException(status_code=404, detail="Interview session not found.")
+    if session.user_email != current_user.email:
+        raise HTTPException(status_code=403, detail="You do not have access to this interview session.")
+
+    audio = await file.read(MAX_TRANSCRIPTION_UPLOAD_SIZE + 1)
+    if len(audio) > MAX_TRANSCRIPTION_UPLOAD_SIZE:
+        raise HTTPException(status_code=413, detail="Audio recordings must be 50 MB or smaller.")
+    if len(audio) <= 44 or audio[:4] != b"RIFF" or audio[8:12] != b"WAVE":
+        raise HTTPException(status_code=400, detail="A valid WAV audio recording is required.")
+
+    try:
+        transcript = await asyncio.to_thread(transcribe_audio, audio)
+    except Exception as exc:
+        logger.exception("Murf Finch-Indic transcription failed for interview session %s", session_id)
+        raise HTTPException(
+            status_code=502,
+            detail="Murf Finch-Indic transcription failed. Please try recording again."
+        ) from exc
+
+    transcript = (transcript or "").strip()
+    if not transcript:
+        raise HTTPException(
+            status_code=422,
+            detail="No speech was detected. Try again and speak after recording starts."
+        )
+
+    return {"transcript": transcript}
 
 
 @router.websocket("/voice/{session_id}")
 async def voice_interview(websocket: WebSocket, session_id: int):
+    token = websocket.query_params.get("token")
+    auth_db = SessionLocal()
+    try:
+        current_user = get_user_from_token(token, auth_db)
+        if not current_user:
+            await websocket.close(code=1008, reason="Authentication required.")
+            return
+
+        session = (
+            auth_db.query(InterviewSession)
+            .filter(InterviewSession.id == session_id)
+            .first()
+        )
+        if not session or session.user_email != current_user.email:
+            await websocket.close(code=1008, reason="Unauthorized interview session.")
+            return
+    finally:
+        auth_db.close()
 
     await websocket.accept()
         # Generate speech for the first interview question
@@ -101,7 +174,8 @@ async def voice_interview(websocket: WebSocket, session_id: int):
                 ai_response = await generate_interview_response(
                     current_history,
                     session.job_role,
-                    session.difficulty
+                    session.difficulty,
+                    resume_text=session.resume_text or ""
                 )
 
                 # Save Aria's response

@@ -1,18 +1,25 @@
 fastapi
-uvicorn
+uvicorn[standard]
+gunicorn
 sqlalchemy
 psycopg[binary]
 pydantic
 pydantic-settings
 python-dotenv
-langchain
-langchain-community
-langchain-google-genai
 python-multipart
+PyJWT
+google-auth
+
+langchain
+langchain-core
+langchain-google-genai
+
 pymupdf
-fastapi-mail
-jinja2
-google-search-results
-resend
-sib-api-v3-sdk
 murf
+requests
+
+# Razorpay payment gateway
+razorpay==1.4.2
+
+# Optional development/WebSocket scripts
+websockets
