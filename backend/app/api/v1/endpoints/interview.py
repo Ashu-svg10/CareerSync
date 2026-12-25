@@ -28,7 +28,7 @@ async def start_interview(
     db: Session = Depends(get_db)
 ):
     """
-    Creates an interview session using the candidate's uploaded resume.
+    Creates an interview session using the participant's uploaded resume.
     """
     if file.content_type != "application/pdf":
         raise HTTPException(status_code=400, detail="Only PDF files are allowed.")

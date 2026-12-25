@@ -3,7 +3,7 @@ from app.core.config import settings
 
 class EmailJS:
     """
-    Official EmailJS-style Python SDK for CareerView.
+    Official EmailJS-style Python SDK for CareerPrep.AI.
     This uses the EmailJS.com REST API directly.
     """
     def __init__(self):

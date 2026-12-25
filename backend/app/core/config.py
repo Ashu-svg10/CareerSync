@@ -6,7 +6,7 @@ _ROOT_DIR = _BACKEND_DIR.parent
 
 
 class Settings(BaseSettings):
-    PROJECT_NAME: str = "CareerView"
+    PROJECT_NAME: str = "CareerPrep.AI"
     
     # Secrets from .env
     DATABASE_URL: str

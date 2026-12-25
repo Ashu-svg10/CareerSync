@@ -4,6 +4,20 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from app.core.config import settings
 import json
 import re
+from typing import Any
+
+
+def _message_content_to_text(content: Any) -> str:
+    if isinstance(content, list):
+        return "".join(
+            block["text"]
+            for block in content
+            if isinstance(block, dict)
+            and block.get("type") == "text"
+            and isinstance(block.get("text"), str)
+        ).strip()
+    return str(content).strip()
+
 
 # Initialize Gemini
 llm = ChatGoogleGenerativeAI(
@@ -24,7 +38,7 @@ async def analyze_resume_with_llm(resume_text: str, job_role: str) -> dict:
     """Analyzes resume using Gemini and returns JSON with strength/weakness & structure analysis."""
     
     template = """
-    Act as a Senior Recruiter specializing in Entry-Level and University Hiring. 
+    Act as a career preparation coach specializing in entry-level and university-level interview readiness.
     Analyze this resume for a Fresher/Junior position as a "{job_role}".
     
     SCORING RULES FOR FRESHERS:
@@ -64,7 +78,7 @@ async def analyze_resume_with_llm(resume_text: str, job_role: str) -> dict:
     
     try:
         response = await chain.ainvoke({"job_role": job_role, "resume_text": resume_text})
-        raw_content = response.content.strip()
+        raw_content = _message_content_to_text(response.content)
     except Exception as e:
         print(f"DEBUG: Gemini API call failed: {str(e)}")
         if "429" in str(e):

@@ -28,7 +28,7 @@ except Exception as e:
         print("   Find it in: Supabase Dashboard > Project Settings > Database > Connection String > Pooler\n")
     raise e
 
-app = FastAPI(title="CareerView API")
+app = FastAPI(title="CareerPrep.AI API")
 
 # Configure CORS
 cors_origins = [
@@ -54,7 +54,7 @@ app.include_router(voice_interview.router, prefix="/api/v1/interview", tags=["Vo
 
 @app.get("/")
 def root():
-    return {"message": "CareerView Backend Running 🚀"}
+    return {"message": "CareerPrep.AI Backend Running"}
 
 @app.get("/test-email")
 async def test_email_endpoint(current_user: User = Depends(get_current_user)):

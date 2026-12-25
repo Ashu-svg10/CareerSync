@@ -62,13 +62,13 @@ def verify_password(plain_password: str, stored_hash: Optional[str]) -> bool:
     except (ValueError, TypeError):
         return False
 
-    candidate_digest = hashlib.pbkdf2_hmac(
+    derived_digest = hashlib.pbkdf2_hmac(
         "sha256",
         plain_password.encode("utf-8"),
         salt,
         iterations,
     )
-    return hmac.compare_digest(candidate_digest, expected_digest)
+    return hmac.compare_digest(derived_digest, expected_digest)
 
 
 def create_access_token(

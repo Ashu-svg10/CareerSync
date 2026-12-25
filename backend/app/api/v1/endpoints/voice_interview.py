@@ -126,7 +126,7 @@ async def voice_interview(websocket: WebSocket, session_id: int):
     try:
         while True:
 
-            # Receive the candidate's transcribed answer
+            # Receive the participant's transcribed answer
             data = await websocket.receive_json()
 
             if data.get("type") == "end":
@@ -162,7 +162,7 @@ async def voice_interview(websocket: WebSocket, session_id: int):
                     })
                     break
 
-                # Add candidate's answer to history
+                # Add the participant's answer to history
                 current_history = list(session.history or [])
 
                 current_history.append({
