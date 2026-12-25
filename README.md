@@ -4,7 +4,7 @@
 
 CareerPrep.AI is a full-stack AI-powered career assistant designed to simplify resume analysis and interview preparation. It combines Google's **Gemini LLM** with an interactive AI mock interviewer supporting both text and voice communication.
 
-The platform helps candidates improve their resumes and practice technical interviews in a realistic environment.
+The platform helps users improve their resumes and practice technical interviews in a realistic environment.
 
 ---
 
@@ -13,7 +13,7 @@ The platform helps candidates improve their resumes and practice technical inter
 ### 1. AI Resume Analyzer
 - **ATS Scoring:** Upload a PDF resume and evaluate its compatibility with a target job role or job description.
 - **Detailed Feedback:** Receive AI-generated suggestions about missing keywords, formatting issues, and areas for improvement.
-- **Resume Insights:** Identify strengths and weaknesses to improve your chances of passing applicant tracking systems.
+- **Resume Insights:** Identify strengths and weaknesses to improve resume structure and keyword alignment.
 
 ### 2. AI Mock Interviewer
 - **AI-Powered Interviewer:** Interact with an AI interviewer named Aria, powered by Google's Gemini LLM.
@@ -206,18 +206,18 @@ VITE_EMAILJS_PUBLIC_KEY=your_emailjs_public_key
 
 The voice interview feature combines speech recognition, real-time communication, AI response generation, and speech synthesis.
 
-1. The candidate speaks through their microphone.
+1. The user speaks through their microphone.
 2. The browser captures the microphone input as WAV audio.
 3. The backend transcribes the recording with Murf Finch-Indic and returns the transcript for review.
-4. The frontend sends the candidate's confirmed answer through a WebSocket connection.
+4. The frontend sends the user's confirmed answer through a WebSocket connection.
 5. FastAPI receives the answer and passes the conversation history to Gemini through LangChain.
 6. Gemini generates the interviewer's next response.
 7. The conversation is saved in PostgreSQL.
 8. Murf AI converts the generated response into speech.
 9. The frontend receives the response and audio URL and plays the interviewer's voice.
-10. When the candidate ends the interview, the backend sends the complete saved transcript to Gemini in a separate call and returns a final feedback report.
+10. When the user ends the interview, the backend sends the complete saved transcript to Gemini in a separate call and returns a final feedback report.
 
-This architecture allows candidates to interact with the AI interviewer through both text and voice.
+This architecture allows users to interact with the AI interviewer through both text and voice.
 
 ---
 

@@ -38,7 +38,7 @@ async def analyze_resume_with_llm(resume_text: str, job_role: str) -> dict:
     """Analyzes resume using Gemini and returns JSON with strength/weakness & structure analysis."""
     
     template = """
-    Act as a Senior Recruiter specializing in Entry-Level and University Hiring. 
+    Act as a career preparation coach specializing in entry-level and university-level interview readiness.
     Analyze this resume for a Fresher/Junior position as a "{job_role}".
     
     SCORING RULES FOR FRESHERS:

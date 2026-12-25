@@ -724,7 +724,7 @@ const InterviewPrep = () => {
                                             letterSpacing: '1.5px',
                                             fontWeight: '800'
                                         }}>
-                                            {msg.sender === 'user' ? 'Candidate' : 'AI Interviewer'}
+                                            {msg.sender === 'user' ? 'You' : 'AI Interviewer'}
                                         </div>
                                         <div style={{ whiteSpace: 'pre-wrap', lineHeight: '1.6', fontSize: '0.95rem' }}>
                                             {msg.text}

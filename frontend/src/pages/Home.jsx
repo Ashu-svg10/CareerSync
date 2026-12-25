@@ -27,7 +27,7 @@ const Home = () => {
                 <div className="landing-container hero-grid">
                     <div className="hero-copy">
                         <div className="eyebrow">CareerPrep.AI · AI-Powered Career Intelligence</div>
-                        <h1>Prepare Smarter.<br /><span>Interview Better.</span> Get Hired.</h1>
+                        <h1>Prepare Smarter.<br /><span>Interview Better.</span> Build Confidence.</h1>
                         <p className="hero-description">
                             Analyze your resume, practice realistic AI-powered technical interviews,
                             and discover what to improve — all in one focused career preparation platform.
@@ -173,9 +173,9 @@ const Home = () => {
                     </div>
                     <div className="level-grid">
                         {[
-                            ['Fresher', 'For students, recent graduates and entry-level candidates.', 'Fundamental concepts and basic problem-solving, including relevant resume and project questions.'],
-                            ['Intermediate', 'For candidates developing practical technical experience.', 'Applied knowledge, project implementation, problem-solving and realistic scenarios.'],
-                            ['Professional', 'For experienced candidates preparing for demanding roles.', 'Advanced concepts, architecture discussions, practical scenarios and deeper problem-solving.'],
+                            ['Fresher', 'For students, recent graduates and entry-level learners.', 'Fundamental concepts and basic problem-solving, including relevant resume and project questions.'],
+                            ['Intermediate', 'For learners developing practical technical experience.', 'Applied knowledge, project implementation, problem-solving and realistic scenarios.'],
+                            ['Professional', 'For experienced learners preparing for demanding roles.', 'Advanced concepts, architecture discussions, practical scenarios and deeper problem-solving.'],
                         ].map(([name, audience, focus]) => (
                             <article className="level-card" key={name}>
                                 <span className="level-label">{name}</span>
